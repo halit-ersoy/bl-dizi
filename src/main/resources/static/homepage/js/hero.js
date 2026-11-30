@@ -3,7 +3,7 @@ function formatHeroCountry(c) {
     const map = {
         'th': 'Tayland', 'kr': 'Güney Kore', 'jp': 'Japonya', 'cn': 'Çin', 'tw': 'Tayvan', 'ph': 'Filipinler',
         'au': 'Avustralya', 'us': 'USA', 'gb': 'UK', 'uk': 'UK', 'de': 'Almanya', 'fr': 'Fransa',
-        'it': 'İtalya', 'es': 'İspanya', 'vn': 'Vietnam', 'id': 'Endonezya', 'my': 'Malezya', 'sg': 'Singapur'
+        'it': 'İtalya', 'es': 'İspanya', 'pt': 'Portekiz', 'br': 'Brezilya', 'ie': 'İrlanda', 'vn': 'Vietnam', 'id': 'Endonezya', 'my': 'Malezya', 'sg': 'Singapur'
     };
     return map[c.trim().toLowerCase()] || c;
 }

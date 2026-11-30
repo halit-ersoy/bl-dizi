@@ -750,6 +750,8 @@ function formatCountry(country) {
         'bra': 'Brezilya',
         'ie': 'İrlanda',
         'irl': 'İrlanda',
+        'pt': 'Portekiz',
+        'prt': 'Portekiz',
         'tr': 'Türkiye',
         'tur': 'Türkiye',
         'ru': 'Rusya',

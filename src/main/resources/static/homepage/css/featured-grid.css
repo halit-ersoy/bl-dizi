@@ -488,6 +488,10 @@
     background-image: url('https://flagcdn.com/h240/au.webp');
 }
 
+.pt {
+    background-image: url('https://flagcdn.com/h240/pt.webp');
+}
+
 .title-container {
     display: flex;
     align-items: center;

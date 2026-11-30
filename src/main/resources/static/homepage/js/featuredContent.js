@@ -49,7 +49,8 @@ export function initFeaturedContent() {
         ar: 'Arjantin',
         br: 'Brezilya',
         ie: 'İrlanda',
-        au: 'Avustralya'
+        au: 'Avustralya',
+        pt: 'Portekiz'
     };
 
     updateToggleState();

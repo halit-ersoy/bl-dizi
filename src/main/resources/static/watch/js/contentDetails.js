@@ -647,6 +647,8 @@ function getCountryName(code) {
         'br': 'Brezilya',
         'ie': 'İrlanda',
         'au': 'Avustralya',
+        'pt': 'Portekiz',
+        'prt': 'Portekiz',
         'tr': 'Türkiye',
         'ru': 'Rusya',
         'uk': 'UK',
