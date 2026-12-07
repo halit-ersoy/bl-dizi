@@ -32,6 +32,9 @@ async function initSeriesPage() {
         const data = await res.json();
         currentSeriesData = data;
 
+        // Track Series click / visit
+        trackSeriesClick(data.id || slug);
+
         // 3. Render Hero & Metadata
         renderHeroSection(data);
 
@@ -50,6 +53,33 @@ async function initSeriesPage() {
             setTimeout(() => { loadingScreen.style.display = 'none'; }, 300);
         }
     }
+}
+
+function resolveClickSource(defaultSource) {
+    try {
+        const raw = sessionStorage.getItem('wdiClickSource');
+        if (!raw) return defaultSource;
+        sessionStorage.removeItem('wdiClickSource');
+        const parsed = JSON.parse(raw);
+        if (!parsed || !parsed.ts || (Date.now() - parsed.ts) > 20000) return defaultSource;
+        const curPath = window.location.pathname.replace(/\/+$/, '');
+        const savedPath = String(parsed.path || '').replace(/\/+$/, '');
+        if (!savedPath || curPath === savedPath || curPath.endsWith(savedPath)) {
+            return parsed.source || defaultSource;
+        }
+    } catch (_) {}
+    return defaultSource;
+}
+
+function trackSeriesClick(idOrSlug) {
+    if (!idOrSlug) return;
+    const source = resolveClickSource('series_page');
+    try {
+        fetch(`/api/video/track-click?id=${encodeURIComponent(idOrSlug)}&type=Series&source=${encodeURIComponent(source)}`, {
+            method: 'POST',
+            keepalive: true
+        }).catch(() => {});
+    } catch (_) {}
 }
 
 function extractSlugFromUrl() {

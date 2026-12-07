@@ -67,6 +67,11 @@ export function initNewSoapOperasSection() {
                 const tempDiv = document.createElement('div');
                 tempDiv.innerHTML = createSoapOperaItemHTML(soapOpera, i);
                 const card = tempDiv.firstElementChild;
+                card.addEventListener('click', () => {
+                    try {
+                        sessionStorage.setItem('wdiClickSource', JSON.stringify({ path: soapOpera.videoUrl, source: 'new_series', ts: Date.now() }));
+                    } catch (_) {}
+                });
                 handleImageSkeleton(card.querySelector('img'));
                 fragment.appendChild(card);
             });
@@ -178,6 +183,11 @@ export function initNewSoapOperasSection() {
                 </a>
             `;
             const card = tempDiv.firstElementChild;
+            card.addEventListener('click', () => {
+                try {
+                    sessionStorage.setItem('wdiClickSource', JSON.stringify({ path: soapOpera.videoUrl, source: 'new_series', ts: Date.now() }));
+                } catch (_) {}
+            });
             handleImageSkeleton(card.querySelector('img'));
             newSoapOperasCarousel.appendChild(card);
         });

@@ -67,6 +67,11 @@ export function initNewMoviesSection() {
                 const tempDiv = document.createElement('div');
                 tempDiv.innerHTML = createNewMoviesItemHTML(movie, i);
                 const card = tempDiv.firstElementChild;
+                card.addEventListener('click', () => {
+                    try {
+                        sessionStorage.setItem('wdiClickSource', JSON.stringify({ path: movie.videoUrl, source: 'new_movies', ts: Date.now() }));
+                    } catch (_) {}
+                });
                 handleImageSkeleton(card.querySelector('img'));
                 fragment.appendChild(card);
             });
@@ -180,6 +185,11 @@ export function initNewMoviesSection() {
                 </a>
             `;
             const card = tempDiv.firstElementChild;
+            card.addEventListener('click', () => {
+                try {
+                    sessionStorage.setItem('wdiClickSource', JSON.stringify({ path: movie.videoUrl, source: 'new_movies', ts: Date.now() }));
+                } catch (_) {}
+            });
             handleImageSkeleton(card.querySelector('img'));
             newMoviesCarousel.appendChild(card);
         });

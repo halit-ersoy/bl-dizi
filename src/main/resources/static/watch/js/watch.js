@@ -50,6 +50,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     if (detailsData && detailsData.isUpcoming) {
         const canonicalId = detailsData.id || videoId;
+        trackContentClick(canonicalId, 'Upcoming', resolveClickSource('upcoming'));
         setupUpcomingWatch(detailsData);
         initListModal(canonicalId);
         initCommentsSection(canonicalId);
@@ -60,6 +61,11 @@ document.addEventListener('DOMContentLoaded', async () => {
             handleImageSkeleton(img);
         });
         return;
+    }
+
+    // Track Movie page / card click separately from video view count
+    if (detailsData && detailsData.type === 'movie') {
+        trackContentClick(videoId, 'Movie', resolveClickSource('watch_page'));
     }
 
     // Standard video playback
@@ -77,6 +83,32 @@ document.addEventListener('DOMContentLoaded', async () => {
         handleImageSkeleton(img);
     });
 });
+
+function resolveClickSource(defaultSource) {
+    try {
+        const raw = sessionStorage.getItem('wdiClickSource');
+        if (!raw) return defaultSource;
+        sessionStorage.removeItem('wdiClickSource');
+        const parsed = JSON.parse(raw);
+        if (!parsed || !parsed.ts || (Date.now() - parsed.ts) > 20000) return defaultSource;
+        const curPath = window.location.pathname.replace(/\/+$/, '');
+        const savedPath = String(parsed.path || '').replace(/\/+$/, '');
+        if (!savedPath || curPath === savedPath || curPath.endsWith(savedPath)) {
+            return parsed.source || defaultSource;
+        }
+    } catch (_) {}
+    return defaultSource;
+}
+
+async function trackContentClick(id, type, source) {
+    if (!id) return;
+    try {
+        await fetch(`/api/video/track-click?id=${encodeURIComponent(id)}&type=${encodeURIComponent(type)}&source=${encodeURIComponent(source || '')}`, {
+            method: 'POST',
+            keepalive: true
+        });
+    } catch (_) {}
+}
 
 async function incrementViewCount(id) {
     try {

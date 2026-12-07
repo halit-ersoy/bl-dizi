@@ -199,6 +199,9 @@ export function initLoadedEpisodesSection() {
                 card.className = 'upcoming-card';
                 card.onclick = () => {
                     const path = `/${episode.slug || episode.upcomingId || episode.ID}`;
+                    try {
+                        sessionStorage.setItem('wdiClickSource', JSON.stringify({ path, source: 'upcoming', ts: Date.now() }));
+                    } catch (_) {}
                     window.location.href = path;
                 };
 

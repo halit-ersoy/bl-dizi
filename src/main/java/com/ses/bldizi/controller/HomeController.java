@@ -152,8 +152,8 @@ public class HomeController {
         if (!isValid && jdbcTemplate != null) {
             try {
                 Integer count = jdbcTemplate.queryForObject(
-                        "SELECT COUNT(*) FROM Upcoming WHERE (slug = ? OR TRY_CAST(ID AS NVARCHAR(50)) = ?) AND (isBl = 1 OR Genre IN ('BL', 'GL'))",
-                        Integer.class, slug, slug);
+                        "SELECT COUNT(*) FROM Upcoming WHERE (Slug = ? OR Name = ? OR LOWER(REPLACE(REPLACE(Name, ' ', '-'), '''', '')) = ? OR TRY_CAST(ID AS NVARCHAR(50)) = ?) AND (isBl = 1 OR Genre IN ('BL', 'GL'))",
+                        Integer.class, slug, slug, slug.toLowerCase(), slug);
                 if (count != null && count > 0) {
                     isValid = true;
                 }

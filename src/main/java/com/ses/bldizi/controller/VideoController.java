@@ -7,6 +7,7 @@ import com.ses.bldizi.repository.SeriesRepository;
 import com.ses.bldizi.service.SystemSettingService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
+import jakarta.annotation.PostConstruct;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.*;
@@ -32,6 +33,46 @@ public class VideoController {
         this.actorRepository = actorRepository;
         this.jdbcTemplate = jdbcTemplate;
         this.systemSettingService = systemSettingService;
+    }
+
+    @PostConstruct
+    public void ensureClickTrackingSchema() {
+        try {
+            jdbcTemplate.execute("""
+                    IF NOT EXISTS (SELECT * FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'Upcoming' AND COLUMN_NAME = 'clickCount')
+                    BEGIN
+                        ALTER TABLE Upcoming ADD clickCount INT NOT NULL CONSTRAINT DF_Upcoming_clickCount DEFAULT 0;
+                    END
+                    IF NOT EXISTS (SELECT * FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'Series' AND COLUMN_NAME = 'clickCount')
+                    BEGIN
+                        ALTER TABLE Series ADD clickCount INT NOT NULL CONSTRAINT DF_Series_clickCount DEFAULT 0;
+                    END
+                    IF NOT EXISTS (SELECT * FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'Movie' AND COLUMN_NAME = 'clickCount')
+                    BEGIN
+                        ALTER TABLE Movie ADD clickCount INT NOT NULL CONSTRAINT DF_Movie_clickCount DEFAULT 0;
+                    END
+                    IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[ContentClickLog]') AND type in (N'U'))
+                    BEGIN
+                        CREATE TABLE [dbo].[ContentClickLog] (
+                            [ID] UNIQUEIDENTIFIER DEFAULT NEWID() PRIMARY KEY,
+                            [ContentId] UNIQUEIDENTIFIER NOT NULL,
+                            [ContentType] NVARCHAR(30) NOT NULL,
+                            [Source] NVARCHAR(50) NULL,
+                            [Platform] NVARCHAR(20) NULL,
+                            [ClickedAt] DATETIME DEFAULT GETDATE() NOT NULL
+                        );
+                    END
+                    IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name = 'idx_contentclicklog_clickedat' AND object_id = OBJECT_ID('ContentClickLog'))
+                    BEGIN
+                        CREATE NONCLUSTERED INDEX idx_contentclicklog_clickedat ON [dbo].[ContentClickLog]([ClickedAt] DESC, [ContentId]);
+                    END
+                    IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name = 'idx_contentclicklog_type_clickedat' AND object_id = OBJECT_ID('ContentClickLog'))
+                    BEGIN
+                        CREATE NONCLUSTERED INDEX idx_contentclicklog_type_clickedat ON [dbo].[ContentClickLog]([ContentType], [ClickedAt] DESC);
+                    END
+                    """);
+        } catch (Exception ignored) {
+        }
     }
 
     @GetMapping("/details")
@@ -316,7 +357,8 @@ public class VideoController {
         // Check Upcoming by slug or name
         try {
             List<Map<String, Object>> upcomings = jdbcTemplate.queryForList(
-                    "SELECT TOP 1 ID FROM Upcoming WHERE (slug = ? OR name = ?) AND (isBl = 1 OR Genre IN ('BL', 'GL'))", slug, slug);
+                    "SELECT TOP 1 ID FROM Upcoming WHERE (Slug = ? OR Name = ? OR LOWER(REPLACE(REPLACE(Name, ' ', '-'), '''', '')) = ?) AND (isBl = 1 OR Genre IN ('BL', 'GL'))",
+                    slug, slug, slug.toLowerCase());
             if (!upcomings.isEmpty()) {
                 return ResponseEntity.ok(Map.of("id", upcomings.getFirst().get("ID").toString(), "type", "upcoming"));
             }
@@ -345,6 +387,89 @@ public class VideoController {
             return ResponseEntity.ok().build();
         } catch (Exception e) {
             return ResponseEntity.status(500).body("Failed to increment view count");
+        }
+    }
+
+    @PostMapping("/track-click")
+    public ResponseEntity<?> trackContentClick(
+            @RequestParam("id") String idOrSlug,
+            @RequestParam(value = "type", required = false) String type,
+            @RequestParam(value = "source", required = false) String source) {
+        try {
+            if (idOrSlug == null || idOrSlug.isBlank()) {
+                return ResponseEntity.ok().build();
+            }
+            String cleanId = idOrSlug.trim();
+            String cleanSource = (source != null && !source.isBlank()) ? source.trim() : null;
+            if (cleanSource != null && cleanSource.length() > 50) {
+                cleanSource = cleanSource.substring(0, 50);
+            }
+
+            UUID parsedUuid = null;
+            try {
+                parsedUuid = UUID.fromString(cleanId);
+            } catch (IllegalArgumentException ignored) {
+            }
+
+            String reqType = type != null ? type.trim() : "";
+
+            // 1. Upcoming
+            if (reqType.isEmpty() || "upcoming".equalsIgnoreCase(reqType)) {
+                try {
+                    List<Map<String, Object>> upcomings = jdbcTemplate.queryForList(
+                            "SELECT TOP 1 ID FROM Upcoming WHERE (ID = TRY_CAST(? AS UNIQUEIDENTIFIER) OR Slug = ? OR Name = ? OR LOWER(REPLACE(REPLACE(Name, ' ', '-'), '''', '')) = ?) AND (isBl = 1 OR Genre IN ('BL', 'GL'))",
+                            cleanId, cleanId, cleanId, cleanId.toLowerCase());
+                    if (!upcomings.isEmpty()) {
+                        String uid = upcomings.getFirst().get("ID").toString();
+                        jdbcTemplate.update("UPDATE Upcoming SET clickCount = ISNULL(clickCount, 0) + 1 WHERE ID = ?", uid);
+                        jdbcTemplate.update(
+                                "INSERT INTO [dbo].[ContentClickLog] (ContentId, ContentType, Source, Platform) VALUES (?, 'Upcoming', ?, 'bldizi')",
+                                uid, cleanSource != null ? cleanSource : "upcoming");
+                        return ResponseEntity.ok().build();
+                    }
+                } catch (Exception ignored) {
+                }
+                if ("upcoming".equalsIgnoreCase(reqType)) {
+                    return ResponseEntity.ok().build();
+                }
+            }
+
+            // 2. Series
+            if (reqType.isEmpty() || "series".equalsIgnoreCase(reqType) || "soapopera".equalsIgnoreCase(reqType)) {
+                Map<String, Object> series = parsedUuid != null
+                        ? seriesRepository.findSeriesDetails(parsedUuid)
+                        : seriesRepository.findSeriesBySlug(cleanId);
+                if (series != null && series.get("ID") != null) {
+                    String sid = series.get("ID").toString();
+                    jdbcTemplate.update("UPDATE Series SET clickCount = ISNULL(clickCount, 0) + 1 WHERE ID = ?", sid);
+                    jdbcTemplate.update(
+                            "INSERT INTO [dbo].[ContentClickLog] (ContentId, ContentType, Source, Platform) VALUES (?, 'Series', ?, 'bldizi')",
+                            sid, cleanSource != null ? cleanSource : "series_page");
+                    return ResponseEntity.ok().build();
+                }
+                if ("series".equalsIgnoreCase(reqType) || "soapopera".equalsIgnoreCase(reqType)) {
+                    return ResponseEntity.ok().build();
+                }
+            }
+
+            // 3. Movie
+            if (reqType.isEmpty() || "movie".equalsIgnoreCase(reqType)) {
+                Map<String, Object> movie = parsedUuid != null
+                        ? movieRepository.findMovieDetails(parsedUuid)
+                        : movieRepository.findMovieBySlug(cleanId);
+                if (movie != null && movie.get("ID") != null) {
+                    String mid = movie.get("ID").toString();
+                    jdbcTemplate.update("UPDATE Movie SET clickCount = ISNULL(clickCount, 0) + 1 WHERE ID = ?", mid);
+                    jdbcTemplate.update(
+                            "INSERT INTO [dbo].[ContentClickLog] (ContentId, ContentType, Source, Platform) VALUES (?, 'Movie', ?, 'bldizi')",
+                            mid, cleanSource != null ? cleanSource : "watch_page");
+                    return ResponseEntity.ok().build();
+                }
+            }
+
+            return ResponseEntity.ok().build();
+        } catch (Exception e) {
+            return ResponseEntity.ok().build();
         }
     }
 
