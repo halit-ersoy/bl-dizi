@@ -186,7 +186,7 @@ export function initCommentsSection(videoId) {
             profileImg = `
                 <div class="user-avatar">
                     ${initialLetter}
-                    <img src="${profileImgUrl}" onerror="this.style.display='none'" style="position: absolute; top:0; left:0; width:100%; height:100%; object-fit: cover; z-index: 1;">
+                    <img src="${profileImgUrl}" loading="lazy" decoding="async" onerror="this.style.display='none'" style="position: absolute; top:0; left:0; width:100%; height:100%; object-fit: cover; z-index: 1;">
                 </div>
             `;
         }

@@ -140,7 +140,7 @@ export function initWeeklyBestSection() {
         card.dataset.number = number;
         card.innerHTML = `
         <div class="card-image-container img-skeleton">
-            <img src="${item.thumbnailUrl}" alt="${item.title}">
+            <img src="${item.thumbnailUrl}" alt="${item.title}" loading="lazy" decoding="async">
             <div class="play-icon"><i class="fas fa-play"></i></div>
         </div>
         <div class="card-content">

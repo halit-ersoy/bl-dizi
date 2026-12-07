@@ -370,7 +370,7 @@ function displaySeasonEpisodes(seasonEpisodes, series) {
 
         card.innerHTML = `
             <div class="episode-thumb-wrap">
-                <img src="${epThumb}" alt="${escapeHtml(epName)}" loading="lazy"
+                <img src="${epThumb}" alt="${escapeHtml(epName)}" loading="lazy" decoding="async"
                      onerror="if(!this.dataset.fallbackTried && '${seriesFallbackThumb}' && '${seriesFallbackThumb}' !== '${epThumb}'){ this.dataset.fallbackTried='true'; this.src='${seriesFallbackThumb}'; } else { this.onerror=null; this.src='${defaultEpisodeThumbSvg}'; }">
                 <div class="episode-play-overlay">
                     <div class="play-circle-btn"><i class="fas fa-play"></i></div>
@@ -415,7 +415,7 @@ function renderCast(cast) {
 
         card.innerHTML = `
             <div class="cast-avatar-wrap">
-                <img src="${photoUrl}" alt="" loading="lazy" onerror="window.handleActorAvatarError(this)">
+                <img src="${photoUrl}" alt="" loading="lazy" decoding="async" onerror="window.handleActorAvatarError(this)">
             </div>
             <div class="cast-actor-name">${escapeHtml(actor.name || 'Oyuncu')}</div>
             ${role ? `<div class="cast-character-name">${escapeHtml(role)}</div>` : ''}
@@ -505,7 +505,7 @@ async function openActorModal(actorId, fallbackName, fallbackPhoto, contextChara
     modalBody.innerHTML = `
         <div class="actor-header-row">
             <div class="actor-modal-photo-wrap">
-                <img src="${fallbackPhoto || defaultAvatarSvg}" alt="${escapeHtml(fallbackName || 'Oyuncu')}">
+                <img src="${fallbackPhoto || defaultAvatarSvg}" alt="${escapeHtml(fallbackName || 'Oyuncu')}" decoding="async">
             </div>
             <div class="actor-header-details">
                 <h2>${escapeHtml(fallbackName || 'Oyuncu')}</h2>
@@ -544,7 +544,7 @@ async function openActorModal(actorId, fallbackName, fallbackPhoto, contextChara
         modalBody.innerHTML = `
             <div class="actor-header-row">
                 <div class="actor-modal-photo-wrap">
-                    <img src="${fallbackPhoto || defaultAvatarSvg}" alt="${escapeHtml(fallbackName || 'Oyuncu')}">
+                    <img src="${fallbackPhoto || defaultAvatarSvg}" alt="${escapeHtml(fallbackName || 'Oyuncu')}" decoding="async">
                 </div>
                 <div class="actor-header-details">
                     <h2>${escapeHtml(fallbackName || 'Oyuncu')}</h2>
@@ -609,7 +609,7 @@ function renderActorModalContent(modalBody, actor, fallbackName, fallbackPhoto, 
                             <div class="actor-prod-poster">
                                 <span class="actor-prod-badge ${badgeClass}">${badgeText}</span>
                                 ${year ? `<span class="actor-prod-year">${year}</span>` : ''}
-                                <img src="${poster}" alt="${escapeHtml(title)}" loading="lazy"
+                                <img src="${poster}" alt="${escapeHtml(title)}" loading="lazy" decoding="async"
                                      onerror="this.onerror=null; this.src='${defaultPosterSvg}'">
                             </div>
                             <div class="actor-prod-info">
@@ -629,7 +629,7 @@ function renderActorModalContent(modalBody, actor, fallbackName, fallbackPhoto, 
     modalBody.innerHTML = `
         <div class="actor-header-row">
             <div class="actor-modal-photo-wrap">
-                <img src="${photo}" alt="" onerror="window.handleActorAvatarError(this)">
+                <img src="${photo}" alt="" decoding="async" onerror="window.handleActorAvatarError(this)">
             </div>
             <div class="actor-header-details">
                 <h2>${escapeHtml(name)}</h2>

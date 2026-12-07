@@ -217,7 +217,7 @@ export async function initEpisodeSelection(videoId) {
 
             card.innerHTML = `
                 <div class="episode-thumbnail img-skeleton">
-                    <img src="/media/image/${ep.id}?v=2" alt="${ep.name}">
+                    <img src="/media/image/${ep.id}?v=2" alt="${ep.name}" loading="lazy" decoding="async">
                     <div class="episode-thumbnail-icon"><i class="fas fa-film"></i></div>
                     <div class="episode-duration">${durationStr}</div>
                 </div>

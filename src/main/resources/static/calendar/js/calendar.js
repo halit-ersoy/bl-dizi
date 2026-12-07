@@ -271,7 +271,7 @@ function createShowCardHtml(show, isToday) {
     return `
         <div class="show-card" data-show="${safeShowJson}">
             <div class="card-poster-wrapper">
-                <img src="${poster}" alt="${escapeHtml(show.title)}" class="card-poster-img" loading="lazy" onerror="this.onerror=null;this.src='${defaultPosterSvg}'">
+                <img src="${poster}" alt="${escapeHtml(show.title)}" class="card-poster-img" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${defaultPosterSvg}'">
                 <div class="poster-overlay-gradient"></div>
                 <div class="badge-time">
                     <i class="far fa-clock"></i>
@@ -332,7 +332,7 @@ function openShowModal(show) {
     content.innerHTML = `
         <div class="modal-show-detail">
             <div class="modal-poster-col">
-                <img src="${poster}" alt="${escapeHtml(show.title)}" onerror="this.onerror=null;this.src='${defaultPosterSvg}'">
+                <img src="${poster}" alt="${escapeHtml(show.title)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${defaultPosterSvg}'">
             </div>
             <div class="modal-info-col">
                 <h2 class="modal-show-title">${escapeHtml(show.title)}</h2>

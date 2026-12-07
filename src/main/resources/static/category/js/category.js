@@ -284,7 +284,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             card.innerHTML = `
                 ${tagHtml}
-                <img src="${escapeHtml(item.thumbnailUrl)}" alt="${escapeHtml(item.title)}" loading="lazy">
+                <img src="${escapeHtml(item.thumbnailUrl)}" alt="${escapeHtml(item.title)}" loading="lazy" decoding="async">
                 <div class="card-overlay">
                     ${badgesHTML}
                     <div class="card-title">${escapeHtml(item.title)}</div>

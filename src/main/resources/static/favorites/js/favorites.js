@@ -423,7 +423,7 @@
         <div class="no-image-placeholder">
           <i class="fas fa-film"></i>
         </div>
-        ${v.image ? `<img src="${v.image}" loading="lazy" alt="${escapeHtml(v.title)}" onerror="this.remove();">` : ''}\n        
+        ${v.image ? `<img src="${v.image}" loading="lazy" decoding="async" alt="${escapeHtml(v.title)}" onerror="this.remove();">` : ''}\n        
         <div class="play-overlay"><i class="fas fa-play"></i></div>
         <button class="remove-btn" title="Listeden Kaldır"><i class="fas fa-times"></i></button>
         

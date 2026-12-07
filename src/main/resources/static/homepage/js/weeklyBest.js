@@ -68,7 +68,7 @@ export function initWeeklyBest() {
 
             card.innerHTML = `
                 <div class="card-image-container img-skeleton">
-                    <img src="${item.thumbnailUrl}" alt="${item.title}" loading="lazy">
+                    <img src="${item.thumbnailUrl}" alt="${item.title}" loading="lazy" decoding="async">
                     <div class="card-play-overlay">
                         <div class="card-play-icon"><i class="fas fa-play"></i></div>
                     </div>

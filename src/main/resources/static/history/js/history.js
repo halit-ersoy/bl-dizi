@@ -223,7 +223,7 @@
             <div class="no-image-placeholder">
                 <i class="fas fa-film"></i>
             </div>
-            ${posterUrl ? `<img src="${posterUrl}" alt="${escapeHtml(titleText)}" loading="lazy" onerror="this.remove();">` : ''}
+            ${posterUrl ? `<img src="${posterUrl}" alt="${escapeHtml(titleText)}" loading="lazy" decoding="async" onerror="this.remove();">` : ''}
             
             <div class="card-top-badges">
                 <span class="type-badge">${typeLabel}</span>

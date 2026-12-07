@@ -71,7 +71,7 @@ function renderRecommendations(items, container) {
         card.innerHTML = `
             <a href="${url}" class="rec-link" title="${title} izle">
                 <div class="rec-image img-skeleton">
-                    <img src="${posterUrl}" alt="${title}" loading="lazy">
+                    <img src="${posterUrl}" alt="${title}" loading="lazy" decoding="async">
                 </div>
                 <div class="rec-title" title="${title}">${title}</div>
                 <div class="rec-meta">${category}</div>

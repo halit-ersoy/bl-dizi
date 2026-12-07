@@ -1,15 +1,15 @@
 ﻿import { initStreamLiveScheduleBadge } from "./streamLiveScheduleBadge.js?v=1";
 import { initHeaderScroll } from './headerScroll.js?v=2';
-import { initHeroCarousel } from './heroCarousel.js?v=4';
+import { initHeroCarousel } from './heroCarousel.js?v=6';
 import { initContentCarousels } from './contentCarousel.js?v=2';
-import { initNewSoapOperasSection } from './newSoapOperasSection.js?v=3';
-import { initNewMoviesSection } from './newMoviesSection.js?v=3';
-import { initWeeklyBestSection } from './weeklyBestSection.js?v=2';
+import { initNewSoapOperasSection } from './newSoapOperasSection.js?v=4';
+import { initNewMoviesSection } from './newMoviesSection.js?v=4';
+import { initWeeklyBestSection } from './weeklyBestSection.js?v=3';
 import { initLogin } from './login.js?v=2';
 import { initRegister } from './register.js?v=2';
 import { initForgotPass } from './forgot-pass.js?v=2';
-import { initFeaturedContent } from "./featuredContent.js?v=3";
-import { initLoadedEpisodesSection } from "./loadedEpisodesSection.js?v=4";
+import { initFeaturedContent } from "./featuredContent.js?v=5";
+import { initLoadedEpisodesSection } from "./loadedEpisodesSection.js?v=5";
 import { initHeaderInteractions, initSearchExpansion } from "./searchExpansion.js?v=2";
 import { initCalendar } from "./calendar.js?v=2";
 import { initNotifications } from "./notifications.js?v=2";
@@ -17,7 +17,11 @@ import { initFeedback } from "./feedback.js?v=2";
 import { initMessagingManager } from "./messagingManager.js?v=2";
 import { initAiSearch } from "./aiSearch.js?v=1";
 
-window.addEventListener('load', () => {
+let loadingScreenHidden = false;
+
+function hideLoadingScreen() {
+    if (loadingScreenHidden) return;
+    loadingScreenHidden = true;
     const loadingScreen = document.getElementById('loading-screen');
     if (loadingScreen) {
         loadingScreen.classList.add('fade-out');
@@ -25,13 +29,20 @@ window.addEventListener('load', () => {
             loadingScreen.remove();
         }, 800);
     }
-});
+}
+
+window.addEventListener('load', hideLoadingScreen);
 
 document.addEventListener('DOMContentLoaded', () => {
     initHeaderScroll();
     initSearchExpansion();
     initHeaderInteractions();
-    initHeroCarousel();
+    const heroPromise = initHeroCarousel();
+    const safetyTimeout = setTimeout(hideLoadingScreen, 1500);
+    Promise.resolve(heroPromise).finally(() => {
+        clearTimeout(safetyTimeout);
+        requestAnimationFrame(hideLoadingScreen);
+    });
     initContentCarousels();
     initFeaturedContent();
     initNewSoapOperasSection();
@@ -85,7 +96,7 @@ function initAnnouncement() {
                 sessionStorage.setItem('announcementData', JSON.stringify({ active: false }));
             }
         })
-        .catch(err => {
+        .catch(() => {
             bar.style.display = 'none';
             sessionStorage.setItem('announcementData', JSON.stringify({ active: false }));
         });

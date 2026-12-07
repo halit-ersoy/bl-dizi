@@ -55,11 +55,15 @@ export function initHero() {
                                  (item.IsImage !== undefined ? item.IsImage : true);
             const isImage = isImageValue === true || isImageValue === 1 || isImageValue === "1" || isImageValue === "true";
 
+            const imgAttrs = idx === 0
+                ? 'decoding="async" fetchpriority="high"'
+                : 'loading="lazy" decoding="async"';
+
             const mediaHtml = isImage ? `
-                <img class="hero-bg" src="/media/image/${heroId}?v=2" alt="${heroName}" onerror="if (this.src.indexOf('${refId}') === -1) this.src='/media/image/${refId}?v=2';">
+                <img class="hero-bg" src="/media/image/${heroId}?v=2" alt="${heroName}" ${imgAttrs} onerror="if (this.src.indexOf('${refId}') === -1) this.src='/media/image/${refId}?v=2';">
             ` : `
                 <video class="hero-bg-video" data-hero-id="${heroId}" data-index="${idx}" muted playsinline loop>
-                    <img class="hero-bg" src="/media/image/${heroId}?v=2" alt="${heroName}" onerror="if (this.src.indexOf('${refId}') === -1) this.src='/media/image/${refId}?v=2';">
+                    <img class="hero-bg" src="/media/image/${heroId}?v=2" alt="${heroName}" ${imgAttrs} onerror="if (this.src.indexOf('${refId}') === -1) this.src='/media/image/${refId}?v=2';">
                 </video>
             `;
 

@@ -39,7 +39,7 @@ export function initNewMoviesSection() {
         return `
       <a href="${item.videoUrl}" class="card new-movies-item" style="animation-delay: ${index * 0.02}s">
         <div class="card-image-container img-skeleton">
-          <img src="${item.thumbnailUrl}" alt="${item.title}">
+          <img src="${item.thumbnailUrl}" alt="${item.title}" loading="lazy" decoding="async">
           <div class="play-icon"><i class="fas fa-play"></i></div>
         </div>
         <div class="card-content">
@@ -175,7 +175,7 @@ export function initNewMoviesSection() {
             tempDiv.innerHTML = `
                 <a href="${movie.videoUrl}" class="card">
                     <div class="card-image-container img-skeleton">
-                        <img src="${movie.thumbnailUrl}" alt="${movie.title}">
+                        <img src="${movie.thumbnailUrl}" alt="${movie.title}" loading="lazy" decoding="async">
                         <div class="play-icon"><i class="fas fa-play"></i></div>
                     </div>
                     <div class="card-content">

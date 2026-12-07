@@ -112,7 +112,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <div class="search-item" data-nickname="${user.nickname}" data-role="${user.role || ''}" data-id="${user.id}" data-verified="${user.isVerified || false}">
                     <div class="avatar" style="position: relative; overflow: hidden; color: white;">
                         ${initial}
-                        <img src="${avatarUrl}" onerror="this.style.display='none'" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">
+                        <img src="${avatarUrl}" loading="lazy" decoding="async" onerror="this.style.display='none'" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">
                     </div>
                     <div class="info">
                         <div style="display:flex; align-items:center; gap:5px;">
@@ -194,7 +194,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <div class="conversation-item ${isActive ? 'active' : ''} ${isUnread ? 'unread' : ''}" data-nickname="${otherUser}" data-id="${otherUserId}" data-verified="${isSentByMe ? c.receiverVerified : c.senderVerified}">
                     <div class="avatar" style="position: relative; overflow: hidden; color: white;">
                         ${initial}
-                        <img src="${avatarUrl}" onerror="this.style.display='none'" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">
+                        <img src="${avatarUrl}" loading="lazy" decoding="async" onerror="this.style.display='none'" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">
                     </div>
                     <div class="conversation-info">
                         <div class="conversation-top">
@@ -284,7 +284,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 </button>
                 <div class="receiver-avatar" style="position: relative; overflow: hidden; color: white;">
                     ${initial}
-                    ${avatarUrl ? `<img src="${avatarUrl}" onerror="this.style.display='none'" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">` : ''}
+                    ${avatarUrl ? `<img src="${avatarUrl}" loading="lazy" decoding="async" onerror="this.style.display='none'" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">` : ''}
                 </div>
                 <div class="receiver-info">
                     <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">

@@ -326,7 +326,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const profileImgUrl = `/media/profile/${req.userId}`;
 
             const posterHtml = req.posterUrl ? `
-                <img src="${req.posterUrl}" alt="${escapeHtml(req.title)}" loading="lazy"
+                <img src="${req.posterUrl}" alt="${escapeHtml(req.title)}" loading="lazy" decoding="async"
                     onerror="this.onerror=null; this.parentElement.innerHTML='<div class=\\'poster-fallback\\'><i class=\\'fas ${isMovie ? 'fa-film' : 'fa-tv'}\\'></i><span>${typeLabel}</span></div>';">
             ` : `
                 <div class="poster-fallback">
@@ -844,7 +844,7 @@ document.addEventListener('DOMContentLoaded', () => {
         externalSearchResults.innerHTML = results.map((item, index) => {
             const yearStr = item.releaseYear ? `(${item.releaseYear})` : '';
             const posterImg = item.posterUrl
-                ? `<img src="${item.posterUrl}" class="autocomplete-thumb" alt="Poster" onerror="this.style.display='none';">`
+                ? `<img src="${item.posterUrl}" class="autocomplete-thumb" alt="Poster" loading="lazy" decoding="async" onerror="this.style.display='none';">`
                 : `<div class="autocomplete-thumb" style="display:flex;align-items:center;justify-content:center;color:#666;"><i class="fas fa-image"></i></div>`;
 
             const existingBadge = item.alreadyExists

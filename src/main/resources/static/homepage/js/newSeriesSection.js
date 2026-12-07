@@ -34,7 +34,7 @@ export function initNewSeriesSection() {
         return `
       <a href="${item.videoUrl}" class="card new-series-item" style="animation-delay: ${index * 0.05}s">
         <div class="card-image-container img-skeleton">
-          <img src="${item.thumbnailUrl}" alt="${item.title}">
+          <img src="${item.thumbnailUrl}" alt="${item.title}" loading="lazy" decoding="async">
           <div class="play-icon"><i class="fas fa-play"></i></div>
         </div>
         <div class="card-content">
@@ -76,7 +76,7 @@ export function initNewSeriesSection() {
             tempDiv.innerHTML = `
                 <a href="${seriesItem.videoUrl}" class="card">
                     <div class="card-image-container img-skeleton">
-                        <img src="${seriesItem.thumbnailUrl}" alt="${seriesItem.title}">
+                        <img src="${seriesItem.thumbnailUrl}" alt="${seriesItem.title}" loading="lazy" decoding="async">
                         <div class="play-icon"><i class="fas fa-play"></i></div>
                     </div>
                     <div class="card-content">

@@ -39,7 +39,7 @@ export function initNewProgramsSection() {
         return `
       <a href="${item.videoUrl}" class="card new-programs-item" style="animation-delay: ${index * 0.02}s">
         <div class="card-image-container img-skeleton">
-          <img src="${item.thumbnailUrl}" alt="${item.title}">
+          <img src="${item.thumbnailUrl}" alt="${item.title}" loading="lazy" decoding="async">
           <div class="play-icon"><i class="fas fa-play"></i></div>
         </div>
         <div class="card-content">
@@ -168,7 +168,7 @@ export function initNewProgramsSection() {
             tempDiv.innerHTML = `
                 <a href="${program.videoUrl}" class="card">
                     <div class="card-image-container img-skeleton">
-                        <img src="${program.thumbnailUrl}" alt="${program.title}">
+                        <img src="${program.thumbnailUrl}" alt="${program.title}" loading="lazy" decoding="async">
                         <div class="play-icon"><i class="fas fa-play"></i></div>
                     </div>
                     <div class="card-content">

@@ -208,7 +208,7 @@ export function initLoadedEpisodesSection() {
                 card.innerHTML = `
                 <div class="upcoming-card-image img-skeleton">
                     <span class="upcoming-type-tag">${typeText}</span>
-                    <img src="/media/image/${episode.upcomingId || episode.ID}" alt="${episode.name || ''}" onerror="this.style.display='none'; this.parentElement.classList.add('no-image');">
+                    <img src="/media/image/${episode.upcomingId || episode.ID}" alt="${episode.name || ''}" loading="lazy" decoding="async" onerror="this.style.display='none'; this.parentElement.classList.add('no-image');">
                     <div class="upcoming-play-icon">
                         <i class="fas fa-play"></i>
                     </div>

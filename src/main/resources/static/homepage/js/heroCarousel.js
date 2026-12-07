@@ -58,14 +58,18 @@ export function initHeroCarousel() {
             const heroSummary = hero._content || hero.summary || 'İçerik açıklaması bulunmuyor';
             const targetUrl = heroSlug ? (heroSlug.startsWith('/') ? heroSlug : '/' + heroSlug) : (refId ? '/' + refId : '#');
 
+            const imgAttrs = index === 0
+                ? 'decoding="async" fetchpriority="high"'
+                : 'loading="lazy" decoding="async"';
+
             const mediaHtml = isImage ? `
                 <div class="img-skeleton">
-                    <img class="hero-bg" src="/media/image/${heroId}?v=2" alt="${heroName}" onerror="if (this.src.indexOf('${refId}') === -1) this.src='/media/image/${refId}?v=2';">
+                    <img class="hero-bg" src="/media/image/${heroId}?v=2" alt="${heroName}" ${imgAttrs} onerror="if (this.src.indexOf('${refId}') === -1) this.src='/media/image/${refId}?v=2';">
                 </div>
             ` : `
                 <video class="hero-bg-video" data-hero-id="${heroId}" data-index="${index}" muted playsinline loop>
                     <div class="img-skeleton">
-                        <img class="hero-bg" src="/media/image/${heroId}?v=2" alt="${heroName}" onerror="if (this.src.indexOf('${refId}') === -1) this.src='/media/image/${refId}?v=2';">
+                        <img class="hero-bg" src="/media/image/${heroId}?v=2" alt="${heroName}" ${imgAttrs} onerror="if (this.src.indexOf('${refId}') === -1) this.src='/media/image/${refId}?v=2';">
                     </div>
                 </video>
             `;
@@ -392,5 +396,5 @@ export function initHeroCarousel() {
     }
 
     // Initialize hero section with data
-    initHeroDataSection();
+    return initHeroDataSection();
 }

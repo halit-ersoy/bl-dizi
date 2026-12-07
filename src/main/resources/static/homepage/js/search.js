@@ -41,7 +41,7 @@ export function initSearch() {
 
             row.innerHTML = `
                 <div class="search-item-thumb-box">
-                    <img src="${item.thumbnailUrl}" class="search-item-thumb" alt="${item.name}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                    <img src="${item.thumbnailUrl}" class="search-item-thumb" alt="${item.name}" loading="lazy" decoding="async" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
                     <div class="search-item-icon-fallback" style="display:none;"><i class="fas fa-film"></i></div>
                 </div>
                 <div class="search-item-details">

@@ -298,6 +298,7 @@ async function loadContentDetails(id) {
                     img.src = actor.photoUrl || defaultAvatarSvg;
                     img.alt = actor.name || 'Oyuncu';
                     img.loading = 'lazy';
+                    img.decoding = 'async';
                     img.onerror = function () {
                         this.onerror = null;
                         this.src = defaultAvatarSvg;
@@ -429,7 +430,7 @@ async function openActorModal(actorId, fallbackName, fallbackPhoto, contextChara
     modalBody.innerHTML = `
         <div class=\"actor-header-row\">
             <div class=\"actor-modal-photo-wrap\">
-                <img src=\"${fallbackPhoto || defaultAvatarSvg}\" alt=\"${escapeHtml(fallbackName || 'Oyuncu')}\"
+                <img src=\"${fallbackPhoto || defaultAvatarSvg}\" alt=\"${escapeHtml(fallbackName || 'Oyuncu')}\" decoding=\"async\"
                      onerror=\"this.onerror=null; this.src='${defaultAvatarSvg}'\">
             </div>
             <div class=\"actor-header-details\">
@@ -462,7 +463,7 @@ async function openActorModal(actorId, fallbackName, fallbackPhoto, contextChara
         modalBody.innerHTML = `
             <div class=\"actor-header-row\">
                 <div class=\"actor-modal-photo-wrap\">
-                    <img src=\"${fallbackPhoto || defaultAvatarSvg}\" alt=\"${escapeHtml(fallbackName || 'Oyuncu')}\">
+                    <img src=\"${fallbackPhoto || defaultAvatarSvg}\" alt=\"${escapeHtml(fallbackName || 'Oyuncu')}\" decoding=\"async\">
                 </div>
                 <div class=\"actor-header-details\">
                     <h2>${escapeHtml(fallbackName || 'Oyuncu')}</h2>
@@ -529,7 +530,7 @@ function renderActorModalContent(modalBody, actor, fallbackName, fallbackPhoto, 
                             <div class=\"actor-prod-poster\">
                                 <span class=\"actor-prod-badge ${badgeClass}\">${badgeText}</span>
                                 ${year ? `<span class=\"actor-prod-year\">${year}</span>` : ''}
-                                <img src=\"${poster}\" alt=\"${escapeHtml(title)}\" loading=\"lazy\"
+                                <img src=\"${poster}\" alt=\"${escapeHtml(title)}\" loading=\"lazy\" decoding=\"async\"
                                      onerror=\"this.style.display='none';\">
                             </div>
                             <div class=\"actor-prod-info\">
@@ -549,7 +550,7 @@ function renderActorModalContent(modalBody, actor, fallbackName, fallbackPhoto, 
     modalBody.innerHTML = `
         <div class=\"actor-header-row\">
             <div class=\"actor-modal-photo-wrap\">
-                <img src=\"${photo}\" alt=\"${escapeHtml(name)}\"
+                <img src=\"${photo}\" alt=\"${escapeHtml(name)}\" decoding=\"async\"
                      onerror=\"this.onerror=null; this.src='${defaultAvatarSvg}'\">
             </div>
             <div class=\"actor-header-details\">

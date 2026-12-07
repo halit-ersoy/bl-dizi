@@ -39,7 +39,7 @@ export function initNewSoapOperasSection() {
         return `
       <a href="${item.videoUrl}" class="card new-soap-operas-item" style="animation-delay: ${index * 0.02}s">
         <div class="card-image-container img-skeleton">
-          <img src="${item.thumbnailUrl}" alt="${item.title}">
+          <img src="${item.thumbnailUrl}" alt="${item.title}" loading="lazy" decoding="async">
           <div class="play-icon"><i class="fas fa-play"></i></div>
         </div>
         <div class="card-content">
@@ -173,7 +173,7 @@ export function initNewSoapOperasSection() {
             tempDiv.innerHTML = `
                 <a href="${soapOpera.videoUrl}" class="card">
                     <div class="card-image-container img-skeleton">
-                        <img src="${soapOpera.thumbnailUrl}" alt="${soapOpera.title}">
+                        <img src="${soapOpera.thumbnailUrl}" alt="${soapOpera.title}" loading="lazy" decoding="async">
                         <div class="play-icon"><i class="fas fa-play"></i></div>
                     </div>
                     <div class="card-content">
