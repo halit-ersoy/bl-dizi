@@ -11,6 +11,7 @@ import org.springframework.core.io.support.ResourceRegion;
 import org.springframework.http.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.context.request.WebRequest;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -62,7 +63,7 @@ public class MediaController {
     }
 
     @GetMapping("/image/{id}")
-    public ResponseEntity<Resource> getImage(@PathVariable("id") UUID id) {
+    public ResponseEntity<Resource> getImage(@PathVariable("id") UUID id, WebRequest request) {
         try {
             // 1. Try finding in trailers (dedicated hero/trailer image)
             Path imagePath = null;
@@ -166,11 +167,19 @@ public class MediaController {
             if (imagePath != null && Files.exists(imagePath)) {
                 MediaType mediaType = determineMediaType(imagePath);
                 long lastModified = Files.getLastModifiedTime(imagePath).toMillis();
+                CacheControl cacheControl = CacheControl.maxAge(1, TimeUnit.DAYS).cachePublic();
+
+                if (request.checkNotModified(lastModified)) {
+                    return ResponseEntity.status(HttpStatus.NOT_MODIFIED)
+                            .cacheControl(cacheControl)
+                            .lastModified(lastModified)
+                            .build();
+                }
 
                 return ResponseEntity.ok()
                         .contentType(mediaType)
                         .lastModified(lastModified)
-                        .cacheControl(CacheControl.noCache().mustRevalidate())
+                        .cacheControl(cacheControl)
                         .body(new UrlResource(imagePath.toUri()));
             }
 
