@@ -1,8 +1,8 @@
 import { initVideoControls } from './videoControls.js';
 import { initListModal } from './listModal.js';
-import { initCommentsSection } from './comments.js?v=2';
+import { initCommentsSection } from './comments.js?v=3';
 import { initContentDetails } from './contentDetails.js?v=2';
-import { initEpisodeSelection } from './episodeSelection.js?v=2';
+import { initEpisodeSelection } from './episodeSelection.js?v=3';
 import { initSimilarContent } from './similarContent.js?v=2';
 import { handleImageSkeleton } from '../../elements/userLogged.js';
 import { initMessagingManager } from '../../homepage/js/messagingManager.js';

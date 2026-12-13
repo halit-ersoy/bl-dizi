@@ -235,8 +235,8 @@ export function initCommentsSection(videoId) {
 
         card.innerHTML = `
           <div class="comment-header">
-            ${profileImg}
-            <div class="comment-user"><a href="${profileUrl}" class="user-nickname" style="color: inherit; text-decoration: none;" title="Profili görüntüle">${safeNickname}${verifiedBadge}</a>${showcaseBadgesHtml} ${badgeHtml}</div>
+            <a href="${profileUrl}" style="text-decoration: none; color: inherit; cursor: pointer;" title="Profili görüntüle">${profileImg}</a>
+            <div class="comment-user"><a href="${profileUrl}" class="user-nickname" style="color: inherit; text-decoration: none; cursor: pointer;" title="Profili görüntüle">${safeNickname}${verifiedBadge}</a>${showcaseBadgesHtml} ${badgeHtml}</div>
             <div class="comment-date">${dateStr}</div>
           </div>
           ${contentHtml}
