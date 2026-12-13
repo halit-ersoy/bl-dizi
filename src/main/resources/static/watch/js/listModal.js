@@ -266,6 +266,9 @@ async function addToList() {
             document.querySelector('.info-bar').appendChild(successIndicator);
             setTimeout(() => successIndicator.remove(), 2000);
             closeModal();
+            if (Array.isArray(d.newlyUnlocked) && d.newlyUnlocked.length && window.WdiBadgeNotifier) {
+                window.WdiBadgeNotifier.notify(d.newlyUnlocked);
+            }
         } else {
             showMessage('error', d.Message);
         }

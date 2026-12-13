@@ -69,11 +69,6 @@ public class HomeController {
         return renderHtml("static/sss/html/sss.html");
     }
 
-    @GetMapping("/profile")
-    public ResponseEntity<Resource> getProfilePage() {
-        return renderHtml("static/profile/html/profile.html");
-    }
-
     @GetMapping("/settings")
     public ResponseEntity<Resource> getSettingsPage() {
         return renderHtml("static/settings/html/settings.html");

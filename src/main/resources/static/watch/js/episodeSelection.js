@@ -13,6 +13,20 @@ export async function initEpisodeSelection(videoId) {
     let allEpisodes = [];
     let currentSeason = 1;
     let isLoaded = false;
+    let episodeStatusMap = {};
+
+    window.addEventListener('wdi-watch-status-changed', (e) => {
+        if (!e?.detail?.contentId) return;
+        const cid = String(e.detail.contentId).toLowerCase();
+        if (e.detail.status) {
+            episodeStatusMap[cid] = e.detail.status;
+        } else {
+            delete episodeStatusMap[cid];
+        }
+        if (allEpisodes.length) {
+            renderEpisodes(currentSeason);
+        }
+    });
 
     // Toggle drawer
     toggle.addEventListener('click', async () => {
@@ -116,6 +130,17 @@ export async function initEpisodeSelection(videoId) {
             allEpisodes = data;
             section.style.display = 'block';
             section.style.opacity = '1';
+
+            if (idToFetch && localStorage.getItem('wdiUserToken')) {
+                try {
+                    const stRes = await fetch(`/api/watch-status/series/${encodeURIComponent(idToFetch)}`, { credentials: 'include' });
+                    if (stRes.ok) {
+                        const stData = await stRes.json();
+                        if (stData && stData.statuses) episodeStatusMap = stData.statuses;
+                    }
+                } catch (_) {}
+            }
+
             renderSeasonTabs();
 
             // Find current episode's season if possible, otherwise first season
@@ -215,6 +240,13 @@ export async function initEpisodeSelection(videoId) {
             const mins = ep.duration || 0;
             const durationStr = mins > 0 ? `${mins} dk` : 'Bilinmiyor';
 
+            const epSt = ep.id ? episodeStatusMap[String(ep.id).toLowerCase()] : '';
+            const epStatusBadge = epSt === 'COMPLETED'
+                ? `<div style="margin-top:4px; font-size:0.75rem; font-weight:600; color:#6ef0a4; display:flex; align-items:center; gap:5px;"><i class="fas fa-check-circle"></i> Tamamlandı</div>`
+                : (epSt === 'WATCHING'
+                    ? `<div style="margin-top:4px; font-size:0.75rem; font-weight:600; color:#7be9ff; display:flex; align-items:center; gap:5px;"><i class="fas fa-play-circle"></i> İzleniyor</div>`
+                    : '');
+
             card.innerHTML = `
                 <div class="episode-thumbnail img-skeleton">
                     <img src="/media/image/${ep.id}?v=2" alt="${ep.name}" loading="lazy" decoding="async">
@@ -224,6 +256,7 @@ export async function initEpisodeSelection(videoId) {
                 <div class="episode-info">
                     <div class="episode-number-label">${ep.seasonNumber}. Sezon ${ep.episodeNumber}. Bölüm</div>
                     <div class="episode-name-label">${ep.name}</div>
+                    ${epStatusBadge}
                 </div>
             `;
 

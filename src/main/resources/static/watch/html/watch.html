@@ -360,7 +360,17 @@
             </div>
 
             <div class="info-bar">
-                <span id="videoInfo"></span>
+                <div class="watch-info-left">
+                    <span id="videoInfo"></span>
+                    <div class="watch-status-pills" id="watch-status-pills" style="display: none;">
+                        <button type="button" class="watch-status-btn" data-status="WATCHING" title="İzliyorum">
+                            <i class="fas fa-play-circle"></i><span>İzliyorum</span>
+                        </button>
+                        <button type="button" class="watch-status-btn" data-status="COMPLETED" title="Tamamladım">
+                            <i class="fas fa-check-circle"></i><span>Tamamladım</span>
+                        </button>
+                    </div>
+                </div>
                 <button class="glow-button"><i class="fas fa-plus"></i> İstek Listesine Ekle</button>
             </div>
 

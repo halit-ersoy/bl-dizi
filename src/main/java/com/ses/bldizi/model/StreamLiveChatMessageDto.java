@@ -1,5 +1,7 @@
 package com.ses.bldizi.model;
 
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 public class StreamLiveChatMessageDto {
@@ -10,6 +12,7 @@ public class StreamLiveChatMessageDto {
     private String message;
     private long sentAtMillis;
     private boolean isVerified;
+    private List<Map<String, Object>> badges;
 
     public StreamLiveChatMessageDto() {
     }
@@ -50,4 +53,7 @@ public class StreamLiveChatMessageDto {
 
     public boolean getVerified() { return isVerified; }
     public void setIsVerified(boolean isVerified) { this.isVerified = isVerified; }
+
+    public List<Map<String, Object>> getBadges() { return badges; }
+    public void setBadges(List<Map<String, Object>> badges) { this.badges = badges; }
 }

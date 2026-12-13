@@ -282,13 +282,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 <button class="chat-back-btn" id="chat-back-btn" aria-label="Geri">
                     <i class="fas fa-arrow-left"></i>
                 </button>
-                <div class="receiver-avatar" style="position: relative; overflow: hidden; color: white;">
+                <a href="/profile/${encodeURIComponent(nickname)}" class="receiver-avatar" style="position: relative; overflow: hidden; color: white; text-decoration: none;" title="Profili görüntüle">
                     ${initial}
                     ${avatarUrl ? `<img src="${avatarUrl}" loading="lazy" decoding="async" onerror="this.style.display='none'" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">` : ''}
-                </div>
+                </a>
                 <div class="receiver-info">
                     <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                        <h3 style="margin: 0; font-size: 1.1rem;">${nickname}</h3>
+                        <a href="/profile/${encodeURIComponent(nickname)}" style="color: inherit; text-decoration: none;" title="Profili görüntüle"><h3 style="margin: 0; font-size: 1.1rem;">${nickname}</h3></a>
                         ${verified ? '<i class="fas fa-check-circle" style="color: #1DA1F2;" title="Doğrulanmış Hesap"></i>' : ''}
                         ${getRoleBadge(role)}
                     </div>
@@ -525,6 +525,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     input.style.height = 'auto';
                     loadChatHistory(nickname);
                     fetchConversations();
+                    if (Array.isArray(data.newlyUnlocked) && data.newlyUnlocked.length && window.WdiBadgeNotifier) {
+                        window.WdiBadgeNotifier.notify(data.newlyUnlocked);
+                    }
                 } else {
                     alert("Mesaj gönderilemedi: " + data.message);
                     sendBtn.disabled = false;

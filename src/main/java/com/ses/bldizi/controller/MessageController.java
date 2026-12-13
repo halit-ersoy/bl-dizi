@@ -4,6 +4,7 @@ import com.ses.bldizi.model.Message;
 import com.ses.bldizi.model.Person;
 import com.ses.bldizi.repository.MessageRepository;
 import com.ses.bldizi.repository.PersonRepository;
+import com.ses.bldizi.service.BadgeService;
 import com.ses.bldizi.service.WebPushService;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
@@ -15,6 +16,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -26,13 +28,15 @@ public class MessageController {
     private final MessageRepository messageRepository;
     private final PersonRepository personRepository;
     private final WebPushService webPushService;
+    private final BadgeService badgeService;
 
     @Autowired
     public MessageController(MessageRepository messageRepository, PersonRepository personRepository,
-                             WebPushService webPushService) {
+                             WebPushService webPushService, BadgeService badgeService) {
         this.webPushService = webPushService;
         this.messageRepository = messageRepository;
         this.personRepository = personRepository;
+        this.badgeService = badgeService;
     }
 
     private String resolveCookie(String cookie, HttpServletRequest request) {
@@ -125,7 +129,13 @@ public class MessageController {
             webPushService.sendPushAsync(receiverNickname, senderNickname, content,
                     "/messages?user=" + senderNickname, "msg_" + senderNickname);
 
-            return ResponseEntity.ok(Map.of("success", true));
+            List<Map<String, Object>> newlyUnlocked = Collections.emptyList();
+            try {
+                badgeService.evaluateUserBadges(senderId);
+                newlyUnlocked = badgeService.getPendingNotifications(senderId);
+            } catch (Exception ignored) {}
+
+            return ResponseEntity.ok(Map.of("success", true, "newlyUnlocked", newlyUnlocked));
         } catch (Exception e) {
             return ResponseEntity.status(500).body(Map.of("success", false, "message", e.getMessage()));
         }

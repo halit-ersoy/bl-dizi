@@ -24,7 +24,7 @@ public class CustomPageFilter extends OncePerRequestFilter {
             "error", "watch", "login", "logout", "profile", "settings", "history",
             "favorites", "sss", "privacy_policy", "terms_of_use", "requests", "search",
             "streamlive", "uploads", "favicon.ico", "robots.txt", "sitemap.xml",
-            "manifest.json", "sw.js", "series", "movies", "episodes", "actors", "actuator"
+            "manifest.json", "sw.js", "series", "movies", "episodes", "actors", "actuator", "gizli-kapi", "secret-door"
     );
 
     public CustomPageFilter(CustomPageService customPageService) {

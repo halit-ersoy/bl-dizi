@@ -6,6 +6,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.Instant;
 import java.util.UUID;
 
 @Data
@@ -24,9 +25,28 @@ public class Person {
     private boolean isBanned;
     private String banReason;
     private String role;
+    @Builder.Default
     private boolean allowMessages = true;
 
     @JsonProperty("isVerified")
+    @Builder.Default
     private boolean isVerified = false;
     private String cookie;
+
+    private String bio;
+    private Instant createdAt;
+
+    @Builder.Default
+    private boolean showWatchHistory = true;
+    @Builder.Default
+    private boolean showLists = true;
+    @Builder.Default
+    private boolean showComments = true;
+    @Builder.Default
+    private boolean showRequests = true;
+    @Builder.Default
+    private boolean isProfilePublic = true;
+
+    private String avatarFrame;
+    private String profileTitle;
 }

@@ -1,5 +1,6 @@
 package com.ses.bldizi.controller;
 
+import com.ses.bldizi.service.BadgeService;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
@@ -18,9 +19,11 @@ public class SavedController {
 
     private static final Logger logger = LoggerFactory.getLogger(SavedController.class);
     private final JdbcTemplate jdbcTemplate;
+    private final BadgeService badgeService;
 
-    public SavedController(JdbcTemplate jdbcTemplate) {
+    public SavedController(JdbcTemplate jdbcTemplate, BadgeService badgeService) {
         this.jdbcTemplate = jdbcTemplate;
+        this.badgeService = badgeService;
         ensureSchema();
     }
 
@@ -307,7 +310,13 @@ public class SavedController {
                 return ResponseEntity.ok(Map.of("Result", 1, "Message", "Already in list"));
             }
 
-            return ResponseEntity.ok(Map.of("Result", 1, "Message", "Added to list"));
+            List<Map<String, Object>> newlyUnlocked = Collections.emptyList();
+            try {
+                badgeService.evaluateUserBadges(userId);
+                newlyUnlocked = badgeService.getPendingNotifications(userId);
+            } catch (Exception ignored) {}
+
+            return ResponseEntity.ok(Map.of("Result", 1, "Message", "Added to list", "newlyUnlocked", newlyUnlocked));
         } catch (Exception e) {
             return ResponseEntity.status(500).body(Map.of("Result", 0, "Message", "Error: " + e.getMessage()));
         }

@@ -11,6 +11,7 @@ const defaultEpisodeThumbSvg = "data:image/svg+xml;charset=utf-8,%3Csvg xmlns='h
 
 let currentSeriesData = null;
 let currentSelectedSeason = 1;
+let episodeWatchStatusMap = {};
 
 async function initSeriesPage() {
     const loadingScreen = document.getElementById('loading-screen');
@@ -34,6 +35,9 @@ async function initSeriesPage() {
 
         // Track Series click / visit
         trackSeriesClick(data.id || slug);
+        trackSeriesBadgeVisit(data.id);
+        initSeriesRating(data.id);
+        await fetchSeriesEpisodeStatuses(data.id);
 
         // 3. Render Hero & Metadata
         renderHeroSection(data);
@@ -79,6 +83,87 @@ function trackSeriesClick(idOrSlug) {
             method: 'POST',
             keepalive: true
         }).catch(() => {});
+    } catch (_) {}
+}
+
+function trackSeriesBadgeVisit(seriesId) {
+    if (!seriesId || !localStorage.getItem('wdiUserToken')) return;
+    fetch('/api/badges/visit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ contentId: seriesId, contentType: 'series' })
+    }).then(r => r.ok ? r.json() : null).then(d => {
+        if (d && Array.isArray(d.newlyUnlocked) && d.newlyUnlocked.length && window.WdiBadgeNotifier) {
+            window.WdiBadgeNotifier.notify(d.newlyUnlocked);
+        }
+    }).catch(() => {});
+}
+
+function initSeriesRating(seriesId) {
+    const stars = document.querySelectorAll('.rating-star-btn');
+    const summaryEl = document.getElementById('series-rating-summary');
+    if (!seriesId || !stars.length) return;
+
+    function paintStars(val) {
+        stars.forEach(btn => {
+            const r = Number(btn.dataset.rating || 0);
+            btn.style.color = r <= val ? '#ffd740' : 'rgba(255,255,255,0.28)';
+        });
+    }
+
+    function updateSummary(data) {
+        if (!summaryEl || !data) return;
+        const cnt = data.count || 0;
+        const avg = data.average || 0;
+        summaryEl.textContent = cnt > 0
+            ? `${avg}/5 (${cnt} değerlendirme)${data.userRating ? ` • Puanın: ${data.userRating}` : ''}`
+            : 'Henüz değerlendirilmedi';
+        if (data.userRating) paintStars(data.userRating);
+    }
+
+    fetch(`/api/badges/series-rating/${encodeURIComponent(seriesId)}`, { credentials: 'include' })
+        .then(r => r.ok ? r.json() : null)
+        .then(updateSummary)
+        .catch(() => {});
+
+    stars.forEach(btn => {
+        btn.addEventListener('click', async () => {
+            if (!localStorage.getItem('wdiUserToken')) {
+                if (summaryEl) summaryEl.textContent = 'Puan vermek için giriş yapmalısınız.';
+                return;
+            }
+            const rating = Number(btn.dataset.rating || 0);
+            try {
+                const res = await fetch('/api/badges/series-rating', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify({ seriesId, rating })
+                });
+                const data = await res.json();
+                if (res.ok && data.success) {
+                    updateSummary(data);
+                    if (Array.isArray(data.newlyUnlocked) && data.newlyUnlocked.length && window.WdiBadgeNotifier) {
+                        window.WdiBadgeNotifier.notify(data.newlyUnlocked);
+                    }
+                }
+            } catch (_) {}
+        });
+    });
+}
+
+async function fetchSeriesEpisodeStatuses(seriesId) {
+    episodeWatchStatusMap = {};
+    if (!seriesId || !localStorage.getItem('wdiUserToken')) return;
+    try {
+        const res = await fetch(`/api/watch-status/series/${encodeURIComponent(seriesId)}`, { credentials: 'include' });
+        if (res.ok) {
+            const d = await res.json();
+            if (d && d.statuses && typeof d.statuses === 'object') {
+                episodeWatchStatusMap = d.statuses;
+            }
+        }
     } catch (_) {}
 }
 
@@ -368,6 +453,13 @@ function displaySeasonEpisodes(seasonEpisodes, series) {
         card.className = 'episode-card';
         card.title = `${series.name || ''} - ${epLabel} İzle`;
 
+        const epStatus = ep.id ? episodeWatchStatusMap[String(ep.id).toLowerCase()] : '';
+        const statusHtml = epStatus === 'COMPLETED'
+            ? `<i class="fas fa-check-circle" style="color: #6ef0a4;"></i> <span style="color: #6ef0a4; font-weight: 600;">Tamamlandı</span>`
+            : (epStatus === 'WATCHING'
+                ? `<i class="fas fa-play-circle" style="color: #7be9ff;"></i> <span style="color: #7be9ff; font-weight: 600;">İzleniyor</span>`
+                : `<i class="fas fa-circle-play" style="color: var(--primary-color);"></i> <span>Şimdi İzle</span>`);
+
         card.innerHTML = `
             <div class="episode-thumb-wrap">
                 <img src="${epThumb}" alt="${escapeHtml(epName)}" loading="lazy" decoding="async"
@@ -383,8 +475,7 @@ function displaySeasonEpisodes(seasonEpisodes, series) {
             <div class="episode-card-body">
                 <h4 class="episode-card-title">${escapeHtml(epName)}</h4>
                 <div class="episode-card-sub">
-                    <i class="fas fa-circle-play" style="color: var(--primary-color);"></i>
-                    <span>Şimdi İzle</span>
+                    ${statusHtml}
                 </div>
             </div>
         `;

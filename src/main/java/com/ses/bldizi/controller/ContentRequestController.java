@@ -3,6 +3,7 @@ package com.ses.bldizi.controller;
 import com.ses.bldizi.model.ContentRequest;
 import com.ses.bldizi.repository.ContentRequestRepository;
 import com.ses.bldizi.repository.PersonRepository;
+import com.ses.bldizi.service.BadgeService;
 import com.ses.bldizi.service.TmdbService;
 import com.ses.bldizi.service.TvMazeService;
 import com.ses.bldizi.util.SlugUtil;
@@ -27,18 +28,21 @@ public class ContentRequestController {
     private final TmdbService tmdbService;
     private final TvMazeService tvMazeService;
     private final JdbcTemplate jdbcTemplate;
+    private final BadgeService badgeService;
 
     @Autowired
     public ContentRequestController(ContentRequestRepository contentRequestRepository,
                                     PersonRepository personRepository,
                                     TmdbService tmdbService,
                                     TvMazeService tvMazeService,
-                                    JdbcTemplate jdbcTemplate) {
+                                    JdbcTemplate jdbcTemplate,
+                                    BadgeService badgeService) {
         this.contentRequestRepository = contentRequestRepository;
         this.personRepository = personRepository;
         this.tmdbService = tmdbService;
         this.tvMazeService = tvMazeService;
         this.jdbcTemplate = jdbcTemplate;
+        this.badgeService = badgeService;
     }
 
     @GetMapping("/requests")
@@ -211,7 +215,13 @@ public class ContentRequestController {
             ContentRequest created = contentRequestRepository.createRequest(
                     userId, nickname, title, contentType, posterUrl, releaseYear, tmdbId, tvmazeId, description);
 
-            return ResponseEntity.ok(Map.of("success", true, "data", created));
+            List<Map<String, Object>> newlyUnlocked = Collections.emptyList();
+            try {
+                badgeService.evaluateUserBadges(userId);
+                newlyUnlocked = badgeService.getPendingNotifications(userId);
+            } catch (Exception ignored) {}
+
+            return ResponseEntity.ok(Map.of("success", true, "data", created, "newlyUnlocked", newlyUnlocked));
         } catch (Exception e) {
             return ResponseEntity.status(500).body(Map.of("success", false, "message", e.getMessage()));
         }

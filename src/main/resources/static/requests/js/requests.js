@@ -362,7 +362,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         ${noteHtml}
 
                         <div class="request-card-footer">
-                            <div class="requester-info">
+                            <a href="/profile/${encodeURIComponent(req.userNickname || '')}" class="requester-info" style="text-decoration: none; color: inherit;" title="Profili görüntüle">
                                 <div class="requester-avatar" id="avatar-${req.id}" style="background-image: url('${profileImgUrl}');">
                                     ${initialLetter}
                                 </div>
@@ -370,7 +370,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                     <span class="requester-name">@${escapeHtml(req.userNickname)}</span>
                                     <span class="request-date">${relativeTime}</span>
                                 </div>
-                            </div>
+                            </a>
 
                             <div class="vote-button-wrap">
                                 <button class="btn-vote ${req.userVoted ? 'voted' : ''}" data-id="${req.id}"
@@ -980,6 +980,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 const data = await res.json();
                 if (res.ok && data.success) {
                     showToast('İsteğiniz başarıyla paylaşıldı!');
+                    if (Array.isArray(data.newlyUnlocked) && data.newlyUnlocked.length && window.WdiBadgeNotifier) {
+                        window.WdiBadgeNotifier.notify(data.newlyUnlocked);
+                    }
                     closeModal();
                     currentPage = 1;
                     await loadRequests();

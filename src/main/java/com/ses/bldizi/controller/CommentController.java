@@ -1,7 +1,10 @@
 package com.ses.bldizi.controller;
 
 import com.ses.bldizi.model.CommentViewModel;
+import com.ses.bldizi.repository.BadgeRepository;
 import com.ses.bldizi.repository.CommentRepository;
+import com.ses.bldizi.repository.PersonRepository;
+import com.ses.bldizi.service.BadgeService;
 import com.ses.bldizi.service.NotificationService;
 import com.ses.bldizi.service.WebPushService;
 import jakarta.servlet.http.Cookie;
@@ -11,9 +14,12 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @RestController
@@ -24,15 +30,24 @@ public class CommentController {
     private final NotificationService notificationService;
     private final SimpMessagingTemplate messagingTemplate;
     private final WebPushService webPushService;
+    private final BadgeService badgeService;
+    private final BadgeRepository badgeRepository;
+    private final PersonRepository personRepository;
 
     public CommentController(CommentRepository commentRepository,
                              NotificationService notificationService,
                              SimpMessagingTemplate messagingTemplate,
-                             WebPushService webPushService) {
+                             WebPushService webPushService,
+                             BadgeService badgeService,
+                             BadgeRepository badgeRepository,
+                             PersonRepository personRepository) {
         this.webPushService = webPushService;
         this.commentRepository = commentRepository;
         this.notificationService = notificationService;
         this.messagingTemplate = messagingTemplate;
+        this.badgeService = badgeService;
+        this.badgeRepository = badgeRepository;
+        this.personRepository = personRepository;
     }
 
     private String resolveCookie(String cookie, HttpServletRequest request) {
@@ -56,9 +71,43 @@ public class CommentController {
             HttpServletRequest request) {
         try {
             String token = resolveCookie(cookie, request);
-            return ResponseEntity.ok(commentRepository.getComments(id, token));
+            List<CommentViewModel> comments = commentRepository.getComments(id, token);
+            enrichCommentsWithBadges(comments);
+            return ResponseEntity.ok(comments);
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+    }
+
+    private void enrichCommentsWithBadges(List<CommentViewModel> comments) {
+        if (comments == null || comments.isEmpty()) return;
+        Set<UUID> authorIds = new HashSet<>();
+        collectAuthorIds(comments, authorIds);
+        if (authorIds.isEmpty()) return;
+
+        Map<UUID, List<Map<String, Object>>> badgesMap = badgeRepository.getShowcaseBadgesForUsers(authorIds, 2);
+        applyBadgesToTree(comments, badgesMap);
+    }
+
+    private void collectAuthorIds(List<CommentViewModel> list, Set<UUID> out) {
+        for (CommentViewModel c : list) {
+            if (c.getAuthorId() != null) out.add(c.getAuthorId());
+            if (c.getReplies() != null && !c.getReplies().isEmpty()) {
+                collectAuthorIds(c.getReplies(), out);
+            }
+        }
+    }
+
+    private void applyBadgesToTree(List<CommentViewModel> list, Map<UUID, List<Map<String, Object>>> badgesMap) {
+        for (CommentViewModel c : list) {
+            if (c.getAuthorId() != null) {
+                c.setBadges(badgesMap.getOrDefault(c.getAuthorId(), Collections.emptyList()));
+            } else {
+                c.setBadges(Collections.emptyList());
+            }
+            if (c.getReplies() != null && !c.getReplies().isEmpty()) {
+                applyBadgesToTree(c.getReplies(), badgesMap);
+            }
         }
     }
 
@@ -131,6 +180,9 @@ public class CommentController {
                 }
             }
 
+            UUID uid = personRepository.findUserIdByCookie(token);
+            if (uid != null) badgeService.evaluateUserBadges(uid);
+
             return ResponseEntity.ok().build();
         } catch (RuntimeException e) {
             if (e.getMessage() != null && e.getMessage().contains("Unauthorized or Banned")) {
@@ -155,6 +207,8 @@ public class CommentController {
 
         try {
             commentRepository.likeComment(commentId, token);
+            UUID uid = personRepository.findUserIdByCookie(token);
+            if (uid != null) badgeService.evaluateUserBadges(uid);
             return ResponseEntity.ok().build();
         } catch (RuntimeException e) {
             if (e.getMessage() != null && e.getMessage().contains("Unauthorized or Banned")) {

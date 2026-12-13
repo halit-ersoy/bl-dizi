@@ -4,14 +4,17 @@ import com.ses.bldizi.model.StreamLive;
 import com.ses.bldizi.model.StreamLiveChat;
 import com.ses.bldizi.model.StreamLiveChatMessageDto;
 import com.ses.bldizi.model.StreamLiveStatusDto;
+import com.ses.bldizi.repository.BadgeRepository;
 import com.ses.bldizi.repository.StreamLiveRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.sql.Timestamp;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
@@ -26,13 +29,16 @@ public class StreamLiveService {
 
     private final StreamLiveRepository streamLiveRepository;
     private final StreamLiveViewerTracker streamLiveViewerTracker;
+    private final BadgeRepository badgeRepository;
 
     private final Map<UUID, Long> userLastMessageTimes = new ConcurrentHashMap<>();
 
     public StreamLiveService(StreamLiveRepository streamLiveRepository,
-                             StreamLiveViewerTracker streamLiveViewerTracker) {
+                             StreamLiveViewerTracker streamLiveViewerTracker,
+                             BadgeRepository badgeRepository) {
         this.streamLiveRepository = streamLiveRepository;
         this.streamLiveViewerTracker = streamLiveViewerTracker;
+        this.badgeRepository = badgeRepository;
     }
 
     public int getViewerCount(UUID streamId) {
@@ -184,7 +190,7 @@ public class StreamLiveService {
 
         streamLiveRepository.saveChatMessage(chat);
 
-        return new StreamLiveChatMessageDto(
+        StreamLiveChatMessageDto dto = new StreamLiveChatMessageDto(
                 chat.getId(),
                 chat.getStreamLiveId(),
                 chat.getUserId(),
@@ -193,20 +199,39 @@ public class StreamLiveService {
                 now,
                 isVerified
         );
+        if (userId != null) {
+            dto.setBadges(badgeRepository.getShowcaseBadgesForUser(userId, 2));
+        } else {
+            dto.setBadges(Collections.emptyList());
+        }
+        return dto;
     }
 
     public List<StreamLiveChatMessageDto> getRecentChatHistory(UUID streamLiveId, int limit) {
-        return streamLiveRepository.getRecentChatMessages(streamLiveId, Math.min(limit, 100))
-                .stream()
-                .map(c -> new StreamLiveChatMessageDto(
-                        c.getId(),
-                        c.getStreamLiveId(),
-                        c.getUserId(),
-                        c.getNickname(),
-                        c.getMessage(),
-                        c.getSentAt().getTime(),
-                        c.isVerified()
-                ))
+        List<StreamLiveChat> history = streamLiveRepository.getRecentChatMessages(streamLiveId, Math.min(limit, 100));
+        List<UUID> userIds = history.stream()
+                .map(StreamLiveChat::getUserId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        Map<UUID, List<Map<String, Object>>> badgesMap = badgeRepository.getShowcaseBadgesForUsers(userIds, 2);
+
+        return history.stream()
+                .map(c -> {
+                    StreamLiveChatMessageDto dto = new StreamLiveChatMessageDto(
+                            c.getId(),
+                            c.getStreamLiveId(),
+                            c.getUserId(),
+                            c.getNickname(),
+                            c.getMessage(),
+                            c.getSentAt().getTime(),
+                            c.isVerified()
+                    );
+                    dto.setBadges(c.getUserId() != null
+                            ? badgesMap.getOrDefault(c.getUserId(), Collections.emptyList())
+                            : Collections.emptyList());
+                    return dto;
+                })
                 .collect(Collectors.toList());
     }
 }

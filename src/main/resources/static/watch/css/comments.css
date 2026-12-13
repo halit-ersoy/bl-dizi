@@ -653,3 +653,25 @@
     transform: translateY(-1px) scale(1.05);
     filter: brightness(1.1);
 }
+
+.comment-showcase-badge {
+    --badge-color: #ff4081;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--badge-color, #ff4081) 16%, rgba(14, 15, 22, 0.9));
+    border: 1px solid color-mix(in srgb, var(--badge-color, #ff4081) 55%, transparent);
+    color: var(--badge-color, #ff4081);
+    font-size: 11px;
+    text-decoration: none;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    flex-shrink: 0;
+}
+
+.comment-showcase-badge:hover {
+    transform: scale(1.14);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--badge-color, #ff4081) 45%, transparent);
+}

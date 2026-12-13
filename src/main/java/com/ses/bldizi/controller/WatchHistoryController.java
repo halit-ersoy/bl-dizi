@@ -1,6 +1,7 @@
 package com.ses.bldizi.controller;
 
 import com.ses.bldizi.repository.WatchHistoryRepository;
+import com.ses.bldizi.service.BadgeService;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseEntity;
@@ -18,10 +19,12 @@ public class WatchHistoryController {
 
     private final WatchHistoryRepository watchHistoryRepository;
     private final JdbcTemplate jdbcTemplate;
+    private final BadgeService badgeService;
 
-    public WatchHistoryController(WatchHistoryRepository watchHistoryRepository, JdbcTemplate jdbcTemplate) {
+    public WatchHistoryController(WatchHistoryRepository watchHistoryRepository, JdbcTemplate jdbcTemplate, BadgeService badgeService) {
         this.watchHistoryRepository = watchHistoryRepository;
         this.jdbcTemplate = jdbcTemplate;
+        this.badgeService = badgeService;
     }
 
     private String resolveCookie(String cookie, HttpServletRequest request) {
@@ -98,7 +101,8 @@ public class WatchHistoryController {
         }
 
         watchHistoryRepository.recordWatch(userId, contentId);
-        return ResponseEntity.ok(Map.of("success", true));
+        List<Map<String, Object>> newlyUnlocked = badgeService.recordEpisodeOrMovieWatchAndEvaluate(userId, contentId);
+        return ResponseEntity.ok(Map.of("success", true, "newlyUnlocked", newlyUnlocked));
     }
 
     @DeleteMapping("/{id}")

@@ -2354,3 +2354,37 @@ body {
     color: #38bdf8 !important;
     border-color: rgba(56, 189, 248, 0.4) !important;
 }
+
+.chat-msg-user-link {
+    color: inherit;
+    text-decoration: none;
+}
+
+.chat-msg-user-link:hover {
+    text-decoration: underline;
+}
+
+.sl-user-badge {
+    --badge-color: #ff4081;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    margin-left: 4px;
+    background: color-mix(in srgb, var(--badge-color, #ff4081) 18%, rgba(12, 14, 22, 0.9));
+    border: 1px solid color-mix(in srgb, var(--badge-color, #ff4081) 55%, transparent);
+    color: var(--badge-color, #ff4081);
+    font-size: 9.5px;
+    flex-shrink: 0;
+    vertical-align: middle;
+}
+
+.fs-chat-toast-user .sl-user-badge {
+    width: 16px;
+    height: 16px;
+    font-size: 8.5px;
+    margin-left: 0;
+    margin-right: 3px;
+}

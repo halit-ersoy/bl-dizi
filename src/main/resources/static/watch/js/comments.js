@@ -108,6 +108,9 @@ export function initCommentsSection(videoId) {
             }
 
             incrementCommentCount();
+            if (window.WdiBadgeNotifier) {
+                window.WdiBadgeNotifier.checkPending();
+            }
         } catch {
             alert('Yorum gönderilemedi.');
         }
@@ -221,10 +224,19 @@ export function initCommentsSection(videoId) {
             badgeHtml = '<span class="translator-badge"><i class="fas fa-language"></i> ÇEVİRMEN</span>';
         }
 
+        const profileUrl = c.nickname ? `/profile/${encodeURIComponent(c.nickname)}` : '#';
+        const showcaseBadgesHtml = Array.isArray(c.badges) && c.badges.length > 0
+            ? c.badges.slice(0, 2).map(b => `
+                <a href="${profileUrl}" class="comment-showcase-badge" style="--badge-color: ${escapeHtml(b.colorHex || '#ff4081')}" title="${escapeHtml(b.name || 'Rozet')}">
+                    <i class="fas ${escapeHtml(b.icon || 'fa-trophy')}"></i>
+                </a>
+            `).join('')
+            : '';
+
         card.innerHTML = `
           <div class="comment-header">
             ${profileImg}
-            <div class="comment-user"><span class="user-nickname">${safeNickname}${verifiedBadge}</span> ${badgeHtml}</div>
+            <div class="comment-user"><a href="${profileUrl}" class="user-nickname" style="color: inherit; text-decoration: none;" title="Profili görüntüle">${safeNickname}${verifiedBadge}</a>${showcaseBadgesHtml} ${badgeHtml}</div>
             <div class="comment-date">${dateStr}</div>
           </div>
           ${contentHtml}
@@ -303,6 +315,9 @@ export function initCommentsSection(videoId) {
 
                 icon.classList.add('like-animation');
                 setTimeout(() => icon.classList.remove('like-animation'), 500);
+                if (liked && window.WdiBadgeNotifier) {
+                    window.WdiBadgeNotifier.checkPending();
+                }
             }
         } catch (e) {
             console.error('Like failed', e);

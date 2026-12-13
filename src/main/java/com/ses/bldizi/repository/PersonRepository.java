@@ -188,6 +188,24 @@ public class PersonRepository {
                     SELECT CAST(1 AS BIT) AS Result, 'SSO giris basarili' AS Message, @Nickname AS Nickname, @NewToken AS Cookie, @UserId AS UserId;
                 END;
             """);
+
+                executeSqlWithRetry("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('[Person]') AND name = 'bio') ALTER TABLE [Person] ADD bio NVARCHAR(500) NULL");
+                executeSqlWithRetry("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('[Person]') AND name = 'createdAt') ALTER TABLE [Person] ADD createdAt DATETIME DEFAULT GETDATE()");
+                executeSqlWithRetry("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('[Person]') AND name = 'showWatchHistory') ALTER TABLE [Person] ADD showWatchHistory BIT DEFAULT 1");
+                executeSqlWithRetry("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('[Person]') AND name = 'showLists') ALTER TABLE [Person] ADD showLists BIT DEFAULT 1");
+                executeSqlWithRetry("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('[Person]') AND name = 'showComments') ALTER TABLE [Person] ADD showComments BIT DEFAULT 1");
+                executeSqlWithRetry("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('[Person]') AND name = 'showRequests') ALTER TABLE [Person] ADD showRequests BIT DEFAULT 1");
+                executeSqlWithRetry("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('[Person]') AND name = 'isProfilePublic') ALTER TABLE [Person] ADD isProfilePublic BIT DEFAULT 1");
+                executeSqlWithRetry("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('[Person]') AND name = 'avatarFrame') ALTER TABLE [Person] ADD avatarFrame NVARCHAR(64) NULL");
+                executeSqlWithRetry("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('[Person]') AND name = 'profileTitle') ALTER TABLE [Person] ADD profileTitle NVARCHAR(64) NULL");
+
+                executeSqlWithRetry("UPDATE [Person] SET showWatchHistory = 1 WHERE showWatchHistory IS NULL");
+                executeSqlWithRetry("UPDATE [Person] SET showLists = 1 WHERE showLists IS NULL");
+                executeSqlWithRetry("UPDATE [Person] SET showComments = 1 WHERE showComments IS NULL");
+                executeSqlWithRetry("UPDATE [Person] SET showRequests = 1 WHERE showRequests IS NULL");
+                executeSqlWithRetry("UPDATE [Person] SET isProfilePublic = 1 WHERE isProfilePublic IS NULL");
+                executeSqlWithRetry("UPDATE [Person] SET createdAt = GETDATE() WHERE createdAt IS NULL");
+
                 schemaEnsured = true;
             } catch (Exception e) {
                 System.err.println("PersonRepository ensureSchema error: " + e.getMessage());
@@ -351,33 +369,70 @@ public class PersonRepository {
         return response;
     }
 
+    public Optional<Person> findById(UUID id) {
+        if (id == null) return Optional.empty();
+        ensureSchema();
+        String sql = "SELECT ID, nickname, name, surname, email, password, isBanned, banReason, role, allowMessages, isVerified, bio, createdAt, showWatchHistory, showLists, showComments, showRequests, isProfilePublic, avatarFrame, profileTitle FROM [Person] WHERE ID = ?";
+        List<Person> list = jdbcTemplate.query(sql, (rs, rowNum) -> mapFullPerson(rs), id.toString());
+        return list.isEmpty() ? Optional.empty() : Optional.of(list.getFirst());
+    }
+
+    public Optional<Person> findByNickname(String nickname) {
+        if (nickname == null || nickname.isBlank()) return Optional.empty();
+        ensureSchema();
+        String sql = "SELECT ID, nickname, name, surname, email, password, isBanned, banReason, role, allowMessages, isVerified, bio, createdAt, showWatchHistory, showLists, showComments, showRequests, isProfilePublic, avatarFrame, profileTitle FROM [Person] WHERE nickname = ?";
+        List<Person> list = jdbcTemplate.query(sql, (rs, rowNum) -> mapFullPerson(rs), nickname.trim());
+        return list.isEmpty() ? Optional.empty() : Optional.of(list.getFirst());
+    }
+
     public Optional<Person> findByNicknameOrEmail(String usernameOrEmail) {
-        String sql = "SELECT TOP 1 ID, nickname, name, surname, email, password, isBanned, banReason, role, allowMessages, isVerified FROM [Person] WHERE nickname = ? OR email = ?";
-        List<Person> list = jdbcTemplate.query(sql, (rs, rowNum) -> {
-            Person p = new Person();
-            p.setId(UUID.fromString(rs.getString("ID")));
-            p.setNickname(rs.getString("nickname"));
-            p.setName(rs.getString("name"));
-            p.setSurname(rs.getString("surname"));
-            p.setEmail(rs.getString("email"));
-            p.setPassword(rs.getString("password"));
-            p.setBanned(rs.getBoolean("isBanned"));
-            p.setBanReason(rs.getString("banReason"));
-            p.setRole(rs.getString("role"));
-            p.setAllowMessages(rs.getBoolean("allowMessages"));
-            p.setVerified(rs.getBoolean("isVerified"));
-            return p;
-        }, usernameOrEmail, usernameOrEmail);
+        ensureSchema();
+        String sql = "SELECT TOP 1 ID, nickname, name, surname, email, password, isBanned, banReason, role, allowMessages, isVerified, bio, createdAt, showWatchHistory, showLists, showComments, showRequests, isProfilePublic, avatarFrame, profileTitle FROM [Person] WHERE nickname = ? OR email = ?";
+        List<Person> list = jdbcTemplate.query(sql, (rs, rowNum) -> mapFullPerson(rs), usernameOrEmail, usernameOrEmail);
 
         return list.isEmpty() ? Optional.empty() : Optional.of(list.getFirst());
+    }
+
+    private Person mapFullPerson(java.sql.ResultSet rs) throws SQLException {
+        Person p = new Person();
+        p.setId(UUID.fromString(rs.getString("ID")));
+        p.setNickname(rs.getString("nickname"));
+        p.setName(rs.getString("name"));
+        p.setSurname(rs.getString("surname"));
+        p.setEmail(rs.getString("email"));
+        p.setPassword(rs.getString("password"));
+        p.setBanned(rs.getBoolean("isBanned"));
+        p.setBanReason(rs.getString("banReason"));
+        p.setRole(rs.getString("role"));
+        p.setAllowMessages(rs.getBoolean("allowMessages"));
+        p.setVerified(rs.getBoolean("isVerified"));
+        p.setBio(rs.getString("bio"));
+        java.sql.Timestamp createdTs = rs.getTimestamp("createdAt");
+        if (createdTs != null) {
+            p.setCreatedAt(createdTs.toInstant());
+        }
+        Object histObj = rs.getObject("showWatchHistory");
+        p.setShowWatchHistory(histObj == null || rs.getBoolean("showWatchHistory"));
+        Object listsObj = rs.getObject("showLists");
+        p.setShowLists(listsObj == null || rs.getBoolean("showLists"));
+        Object commentsObj = rs.getObject("showComments");
+        p.setShowComments(commentsObj == null || rs.getBoolean("showComments"));
+        Object reqObj = rs.getObject("showRequests");
+        p.setShowRequests(reqObj == null || rs.getBoolean("showRequests"));
+        Object pubObj = rs.getObject("isProfilePublic");
+        p.setProfilePublic(pubObj == null || rs.getBoolean("isProfilePublic"));
+        p.setAvatarFrame(rs.getString("avatarFrame"));
+        p.setProfileTitle(rs.getString("profileTitle"));
+        return p;
     }
 
     public Map<String, Object> getUserInfoByCookie(String cookie) {
         if (cookie == null || cookie.isBlank()) return null;
         try {
+            ensureSchema();
             UUID cookieUuid = UUID.fromString(cookie.trim());
             String sql = """
-                SELECT TOP 1 P.ID, P.nickname, P.name, P.surname, P.email, P.isBanned, P.banReason, P.role, P.allowMessages, P.isVerified
+                SELECT TOP 1 P.ID, P.nickname, P.name, P.surname, P.email, P.isBanned, P.banReason, P.role, P.allowMessages, P.isVerified, P.bio, P.createdAt, P.showWatchHistory, P.showLists, P.showComments, P.showRequests, P.isProfilePublic, P.avatarFrame, P.profileTitle
                 FROM [Person] P
                 WHERE P.cookie = ? OR EXISTS (
                     SELECT 1 FROM [dbo].[UserSession] US
@@ -708,5 +763,25 @@ public class PersonRepository {
         } catch (Exception e) {
             return Map.of("Result", false, "Message", e.getMessage());
         }
+    }
+
+    public void updateBio(UUID userId, String bio) {
+        ensureSchema();
+        String sql = "UPDATE [Person] SET bio = ? WHERE ID = ?";
+        jdbcTemplate.update(sql, bio, userId.toString());
+    }
+
+    public void updatePrivacySettings(UUID userId, boolean isProfilePublic, boolean showWatchHistory, boolean showLists,
+                                      boolean showComments, boolean showRequests) {
+        ensureSchema();
+        String sql = "UPDATE [Person] SET isProfilePublic = ?, showWatchHistory = ?, showLists = ?, showComments = ?, showRequests = ? WHERE ID = ?";
+        jdbcTemplate.update(sql, isProfilePublic ? 1 : 0, showWatchHistory ? 1 : 0, showLists ? 1 : 0,
+                showComments ? 1 : 0, showRequests ? 1 : 0, userId.toString());
+    }
+
+    public void updateCosmetics(UUID userId, String avatarFrame, String profileTitle) {
+        ensureSchema();
+        String sql = "UPDATE [Person] SET avatarFrame = ?, profileTitle = ? WHERE ID = ?";
+        jdbcTemplate.update(sql, avatarFrame, profileTitle, userId.toString());
     }
 }

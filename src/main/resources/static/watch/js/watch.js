@@ -71,6 +71,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Standard video playback
     incrementViewCount(videoId);
     recordWatchHistory(videoId);
+    recordBadgeVisit(videoId, (detailsData && detailsData.type) ? detailsData.type : 'content');
+    initWatchStatusSelector(videoId);
 
     initVideoControls(videoId);
     initListModal(videoId);
@@ -119,14 +121,106 @@ async function incrementViewCount(id) {
     }
 }
 
+async function recordBadgeVisit(id, type) {
+    try {
+        if (!id || !localStorage.getItem('wdiUserToken')) return;
+        const res = await fetch('/api/badges/visit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({ contentId: id, contentType: type || 'content' })
+        });
+        if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data.newlyUnlocked) && data.newlyUnlocked.length && window.WdiBadgeNotifier) {
+                window.WdiBadgeNotifier.notify(data.newlyUnlocked);
+            }
+        }
+    } catch (_) {}
+}
+
+function initWatchStatusSelector(contentId) {
+    const container = document.getElementById('watch-status-pills');
+    if (!container || !contentId) return;
+    const pills = container.querySelectorAll('.watch-status-btn');
+    if (!pills.length) return;
+
+    container.style.display = 'inline-flex';
+    let currentStatus = '';
+
+    function paintStatus(status) {
+        currentStatus = status || '';
+        pills.forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.status === currentStatus);
+        });
+    }
+
+    if (localStorage.getItem('wdiUserToken')) {
+        fetch(`/api/watch-status?contentId=${encodeURIComponent(contentId)}`, { credentials: 'include' })
+            .then(r => r.ok ? r.json() : null)
+            .then(d => {
+                if (d && d.status) paintStatus(d.status);
+            })
+            .catch(() => {});
+    }
+
+    pills.forEach(btn => {
+        btn.addEventListener('click', async () => {
+            if (!localStorage.getItem('wdiUserToken')) {
+                if (typeof showNotification === 'function') {
+                    showNotification('İzleme durumu belirlemek için giriş yapmalısınız.', 'warning');
+                }
+                return;
+            }
+            const clicked = btn.dataset.status;
+            const nextStatus = currentStatus === clicked ? 'NONE' : clicked;
+            pills.forEach(p => { p.disabled = true; });
+            try {
+                const res = await fetch('/api/watch-status', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify({ contentId, status: nextStatus })
+                });
+                const data = await res.json();
+                if (res.ok && data.success) {
+                    paintStatus(data.status || '');
+                    window.dispatchEvent(new CustomEvent('wdi-watch-status-changed', {
+                        detail: { contentId: String(contentId).toLowerCase(), status: data.status || '' }
+                    }));
+                    const labels = { WATCHING: 'İzliyorum', COMPLETED: 'Tamamladım' };
+                    if (typeof showNotification === 'function') {
+                        showNotification(
+                            data.status ? `Durum "${labels[data.status] || data.status}" olarak kaydedildi.` : 'İzleme durumu kaldırıldı.',
+                            'success'
+                        );
+                    }
+                    if (Array.isArray(data.newlyUnlocked) && data.newlyUnlocked.length && window.WdiBadgeNotifier) {
+                        window.WdiBadgeNotifier.notify(data.newlyUnlocked);
+                    }
+                }
+            } catch (_) {
+            } finally {
+                pills.forEach(p => { p.disabled = false; });
+            }
+        });
+    });
+}
+
 async function recordWatchHistory(id) {
     try {
         const token = localStorage.getItem('wdiUserToken');
         if (!token) return;
-        await fetch(`/api/history/record?contentId=${encodeURIComponent(id)}`, {
+        const res = await fetch(`/api/history/record?contentId=${encodeURIComponent(id)}`, {
             method: 'POST',
             credentials: 'include'
         });
+        if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data.newlyUnlocked) && data.newlyUnlocked.length && window.WdiBadgeNotifier) {
+                window.WdiBadgeNotifier.notify(data.newlyUnlocked);
+            }
+        }
     } catch (err) {
         console.error('Watch history hatası:', err);
     }

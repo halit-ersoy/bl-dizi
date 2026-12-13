@@ -1,56 +1,580 @@
 <!DOCTYPE html>
-<html lang="tr" data-theme="pink">
+<html lang="tr">
 
 <head>
     <meta name="robots" content="noindex, nofollow">
     <script src="/elements/theme.js"></script>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Profilim - BL DİZİ</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Profil - BL DİZİ</title>
+    <meta name="description" content="BL DİZİ kullanıcı profili, izleme istatistikleri, listeler ve topluluk aktiviteleri.">
     <link
-        href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700;900&family=Poppins:wght@300;400;600&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&family=Poppins:wght@300;400;500;600&family=Roboto:wght@400;500;700&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-    <link rel="stylesheet" href="/profile/css/profile.css">
-    <script src="/homepage/js/devtools-protection.js"></script>
     <link rel="stylesheet" href="/elements/variables.css">
+    <link rel="stylesheet" href="/elements/premium-modals.css">
+    <link rel="stylesheet" href="/profile/css/profile.css?v=20261213-7">
+    <script src="/homepage/js/devtools-protection.js"></script>
 </head>
 
 <body>
+    <!-- Subtle Ambient Lighting -->
+    <div class="ambient-glow glow-1"></div>
+    <div class="ambient-glow glow-2"></div>
 
-    <header>
-        <a href="/" class="logo-link">
+    <!-- Minimal Header -->
+    <header id="header">
+        <a href="/" class="logo-link" aria-label="Ana sayfa">
             <div class="logo">BL DİZİ</div>
         </a>
+        <div class="header-actions" id="header-actions">
+            <a href="/profile" class="header-nav-pill" id="header-my-profile-btn" style="display: none;">
+                <i class="fas fa-user"></i>
+                <span>Profilim</span>
+            </a>
+        </div>
     </header>
 
-    <main class="coming-soon-container">
-        <div class="glow-circle"></div>
-        <div class="content-wrapper">
-            <div class="icon-wrapper">
-                <i class="fas fa-rocket"></i>
-            </div>
-            <h1 class="main-title">YAKINDA</h1>
-            <p class="subtitle">SİZİN İÇİN <span class="highlight">EFSANE</span> BİR PROFİL DENEYİMİ HAZIRLIYORUZ</p>
+    <main class="profile-main">
+        <!-- Loading State -->
+        <div id="profile-loading" class="profile-state-card">
+            <div class="spinner"></div>
+            <p>Profil yükleniyor...</p>
+        </div>
 
-            <div class="features-preview">
-                <div class="feature-item">
+        <!-- Error / Not Found / Auth State -->
+        <div id="profile-error-state" class="profile-state-card" style="display: none;">
+            <div class="state-icon">
+                <i class="fas fa-user-slash" id="state-error-icon"></i>
+            </div>
+            <h2 id="state-error-title">Profil Bulunamadı</h2>
+            <p id="state-error-desc">Aradığınız kullanıcı mevcut değil veya profil görüntülenemiyor.</p>
+            <div class="state-actions">
+                <a href="/" class="profile-btn btn-primary-glow">
+                    <i class="fas fa-house"></i> Anasayfaya Dön
+                </a>
+            </div>
+        </div>
+
+        <!-- Loaded Profile Container -->
+        <div id="profile-content" style="display: none;">
+
+            <!-- Profile Hero Banner -->
+            <section class="profile-hero">
+                <div class="profile-hero-top">
+                    <!-- Avatar + Badge Frame Hook -->
+                    <div class="profile-avatar-block">
+                        <div class="profile-avatar-frame" id="profile-avatar-frame" data-frame="">
+                            <div class="profile-avatar" id="profile-avatar"></div>
+                        </div>
+                        <div class="profile-level-pill" id="profile-level-slot" style="display: none;" title="Kazanılan Rozetler">
+                            <i class="fas fa-trophy"></i>
+                            <span id="profile-level-text">0/37</span>
+                        </div>
+                    </div>
+
+                    <!-- User Identity & Bio -->
+                    <div class="profile-identity">
+                        <div class="profile-name-row">
+                            <h1 class="profile-fullname" id="profile-fullname">...</h1>
+                            <span class="verified-icon-wrap" id="profile-verified-badge" style="display: none;" title="Doğrulanmış Hesap">
+                                <i class="fas fa-check-circle"></i>
+                            </span>
+                            <span id="profile-role-badge"></span>
+                            <span class="private-profile-pill" id="profile-private-badge" style="display: none;" title="Profiliniz diğer üyelere gizlidir">
+                                <i class="fas fa-lock"></i> Gizli Profil
+                            </span>
+                            <span class="profile-title-badge" id="profile-title-badge" style="display: none;"></span>
+                        </div>
+
+                        <div class="profile-meta-row">
+                            <span class="profile-handle" id="profile-nickname">@kullanici</span>
+                            <span class="meta-dot">•</span>
+                            <span class="profile-joined" id="profile-joined">
+                                <i class="far fa-calendar-alt"></i>
+                                <span id="profile-joined-text">Üye</span>
+                            </span>
+                            <span class="follow-stats-inline" id="profile-follow-stats" style="display: none;">
+                                <span class="meta-dot">•</span>
+                                <button type="button" class="follow-stat-btn" id="btn-open-followers">
+                                    <strong id="followers-count-val">0</strong> Takipçi
+                                </button>
+                                <span class="meta-dot">•</span>
+                                <button type="button" class="follow-stat-btn" id="btn-open-following">
+                                    <strong id="following-count-val">0</strong> Takip
+                                </button>
+                            </span>
+                        </div>
+
+                        <!-- Badge Showcase Strip -->
+                        <div class="profile-badges-showcase" id="profile-badges-slot" style="display: none;"></div>
+
+                        <p class="profile-bio" id="profile-bio"></p>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="profile-actions" id="profile-actions"></div>
+                </div>
+            </section>
+
+            <!-- Private Profile Notice (shown to visitors when target profile is private) -->
+            <section id="profile-private-notice" class="profile-state-card" style="display: none;">
+                <div class="state-icon">
+                    <i class="fas fa-lock"></i>
+                </div>
+                <h2>Bu Profil Gizlidir</h2>
+                <p id="private-notice-desc">Bu kullanıcı profilini ve aktivitelerini gizli tutmayı tercih ediyor.</p>
+            </section>
+
+            <div id="profile-details-wrapper">
+            <!-- Summary Statistics Grid -->
+            <section class="profile-stats-grid" id="profile-stats-grid">
+                <div class="stat-card" data-stat="watched">
+                    <div class="stat-icon"><i class="fas fa-play-circle"></i></div>
+                    <div class="stat-body">
+                        <span class="stat-value" id="stat-watched-count">0</span>
+                        <span class="stat-label">İzlenen İçerik</span>
+                        <span class="stat-sub" id="stat-watched-sub">0 Film • 0 Bölüm</span>
+                    </div>
+                </div>
+
+                <div class="stat-card" data-stat="comments">
+                    <div class="stat-icon"><i class="fas fa-comments"></i></div>
+                    <div class="stat-body">
+                        <span class="stat-value" id="stat-comments-count">0</span>
+                        <span class="stat-label">Yorum</span>
+                        <span class="stat-sub" id="stat-comments-sub">0 Beğeni aldı</span>
+                    </div>
+                </div>
+
+                <div class="stat-card" data-stat="lists">
+                    <div class="stat-icon"><i class="fas fa-bookmark"></i></div>
+                    <div class="stat-body">
+                        <span class="stat-value" id="stat-lists-count">0</span>
+                        <span class="stat-label">Liste</span>
+                        <span class="stat-sub" id="stat-lists-sub">0 Kayıtlı yapım</span>
+                    </div>
+                </div>
+
+                <div class="stat-card" data-stat="requests">
+                    <div class="stat-icon"><i class="fas fa-film"></i></div>
+                    <div class="stat-body">
+                        <span class="stat-value" id="stat-requests-count">0</span>
+                        <span class="stat-label">İçerik İsteği</span>
+                        <span class="stat-sub" id="stat-requests-sub">0 Eklendi</span>
+                    </div>
+                </div>
+
+                <!-- Achievement Stat Card -->
+                <div class="stat-card" id="stat-achievements-slot" data-stat="achievements" style="display: none;">
+                    <div class="stat-icon"><i class="fas fa-trophy"></i></div>
+                    <div class="stat-body">
+                        <span class="stat-value" id="stat-badges-count">0 / 37</span>
+                        <span class="stat-label">Rozet &amp; Başarım</span>
+                        <span class="stat-sub" id="stat-badges-sub">%0 Tamamlandı</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Navigation Tabs -->
+            <nav class="profile-tabs-bar" aria-label="Profil sekmeleri">
+                <button type="button" class="profile-tab active" data-tab="overview">
+                    <i class="fas fa-compass"></i>
+                    <span>Genel Bakış</span>
+                </button>
+                <button type="button" class="profile-tab" data-tab="lists">
+                    <i class="fas fa-heart"></i>
+                    <span id="tab-label-lists">Listeler</span>
+                </button>
+                <button type="button" class="profile-tab" data-tab="comments">
+                    <i class="fas fa-comment-dots"></i>
+                    <span id="tab-label-comments">Yorumlar</span>
+                </button>
+                <button type="button" class="profile-tab" data-tab="history">
+                    <i class="fas fa-clock-rotate-left"></i>
+                    <span>İzleme Geçmişi</span>
+                </button>
+                <button type="button" class="profile-tab" data-tab="statuses" id="tab-btn-statuses">
+                    <i class="fas fa-layer-group"></i>
+                    <span id="tab-label-statuses">Durumlarım</span>
+                </button>
+                <button type="button" class="profile-tab" data-tab="requests">
+                    <i class="fas fa-wand-sparkles"></i>
+                    <span id="tab-label-requests">İstekler</span>
+                </button>
+                <!-- Badges & Achievements Tab -->
+                <button type="button" class="profile-tab" data-tab="badges" id="tab-btn-badges">
                     <i class="fas fa-trophy"></i>
-                    <span>Gelişmiş Rozetler</span>
-                </div>
-                <div class="feature-item">
-                    <i class="fas fa-chart-line"></i>
-                    <span>İzleme İstatistikleri</span>
-                </div>
-                <div class="feature-item">
-                    <i class="fas fa-users"></i>
-                    <span>Topluluk Özellikleri</span>
-                </div>
+                    <span>Rozetler</span>
+                </button>
+                <!-- Following Social Feed Tab (Own Profile Only) -->
+                <button type="button" class="profile-tab" data-tab="feed" id="tab-btn-feed" style="display: none;">
+                    <i class="fas fa-rss"></i>
+                    <span>Takip Akışı</span>
+                </button>
+            </nav>
+
+            <!-- Tab Panels -->
+            <div class="profile-panels">
+                <!-- Overview Panel -->
+                <section id="panel-overview" class="profile-panel active">
+                    <div class="overview-grid">
+                        <!-- Recent Watched Card -->
+                        <div class="profile-card overview-recent-card">
+                            <div class="card-section-header">
+                                <div class="card-section-title">
+                                    <i class="fas fa-clock-rotate-left"></i>
+                                    <h2>Son İzlenenler</h2>
+                                </div>
+                                <button type="button" class="section-link-btn" id="overview-see-history-btn">
+                                    Tümünü Gör <i class="fas fa-arrow-right"></i>
+                                </button>
+                            </div>
+                            <div id="overview-recent-list" class="recent-media-grid"></div>
+                        </div>
+
+                        <!-- Distributions Card -->
+                        <div class="profile-card overview-dist-card">
+                            <div class="card-section-header">
+                                <div class="card-section-title">
+                                    <i class="fas fa-chart-pie"></i>
+                                    <h2>İzleme Profili</h2>
+                                </div>
+                            </div>
+                            <div class="dist-section">
+                                <h3 class="dist-subtitle">Favori Türler</h3>
+                                <div id="dist-genres-list" class="dist-bars-list"></div>
+                            </div>
+                            <div class="dist-section">
+                                <h3 class="dist-subtitle">Ülke Dağılımı</h3>
+                                <div id="dist-countries-list" class="dist-bars-list"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Recent Comments Preview -->
+                    <div class="profile-card overview-comments-card">
+                        <div class="card-section-header">
+                            <div class="card-section-title">
+                                <i class="fas fa-message"></i>
+                                <h2>Son Yorumlar</h2>
+                            </div>
+                            <button type="button" class="section-link-btn" id="overview-see-comments-btn">
+                                Tümünü Gör <i class="fas fa-arrow-right"></i>
+                            </button>
+                        </div>
+                        <div id="overview-comments-preview" class="comments-list-grid"></div>
+                    </div>
+                </section>
+
+                <!-- Lists Panel -->
+                <section id="panel-lists" class="profile-panel">
+                    <div class="profile-card">
+                        <div class="card-section-header">
+                            <div class="card-section-title">
+                                <i class="fas fa-heart"></i>
+                                <h2 id="lists-panel-title">Koleksiyonlar</h2>
+                            </div>
+                            <a href="/favorites" class="section-link-btn" id="manage-lists-link" style="display: none;">
+                                Listeleri Yönet <i class="fas fa-arrow-right"></i>
+                            </a>
+                        </div>
+                        <div id="profile-lists-container" class="profile-lists-grid"></div>
+                    </div>
+                </section>
+
+                <!-- Comments Panel -->
+                <section id="panel-comments" class="profile-panel">
+                    <div class="profile-card">
+                        <div class="card-section-header">
+                            <div class="card-section-title">
+                                <i class="fas fa-comment-dots"></i>
+                                <h2 id="comments-panel-title">Yorumlar</h2>
+                            </div>
+                        </div>
+                        <div id="profile-comments-container" class="comments-list-grid"></div>
+                    </div>
+                </section>
+
+                <!-- History Panel -->
+                <section id="panel-history" class="profile-panel">
+                    <div class="profile-card">
+                        <div class="card-section-header">
+                            <div class="card-section-title">
+                                <i class="fas fa-clock-rotate-left"></i>
+                                <h2>İzleme Geçmişi</h2>
+                            </div>
+                            <a href="/history" class="section-link-btn" id="manage-history-link" style="display: none;">
+                                Geçmişi Yönet <i class="fas fa-arrow-right"></i>
+                            </a>
+                        </div>
+                        <div id="profile-history-container" class="history-media-grid"></div>
+                    </div>
+                </section>
+
+                <!-- Watch Statuses Panel -->
+                <section id="panel-statuses" class="profile-panel">
+                    <div class="profile-card">
+                        <div class="card-section-header">
+                            <div class="card-section-title">
+                                <i class="fas fa-layer-group"></i>
+                                <h2>Yapım Durumları</h2>
+                            </div>
+                            <span class="badges-summary-pill" id="statuses-summary-pill">0 Yapım</span>
+                        </div>
+                        <div class="watch-status-filters" id="watch-status-filters">
+                            <button type="button" class="watch-status-filter-pill active" data-status="ALL">
+                                <span>Tümü</span>
+                                <span class="ws-pill-count">0</span>
+                            </button>
+                            <button type="button" class="watch-status-filter-pill" data-status="WATCHING">
+                                <i class="fas fa-play-circle"></i>
+                                <span>İzliyorum</span>
+                                <span class="ws-pill-count">0</span>
+                            </button>
+                            <button type="button" class="watch-status-filter-pill" data-status="COMPLETED">
+                                <i class="fas fa-check-circle"></i>
+                                <span>Tamamlananlar</span>
+                                <span class="ws-pill-count">0</span>
+                            </button>
+                        </div>
+                        <div id="profile-statuses-container" class="history-media-grid"></div>
+                    </div>
+                </section>
+
+                <!-- Requests Panel -->
+                <section id="panel-requests" class="profile-panel">
+                    <div class="profile-card">
+                        <div class="card-section-header">
+                            <div class="card-section-title">
+                                <i class="fas fa-film"></i>
+                                <h2 id="requests-panel-title">İçerik İstekleri</h2>
+                            </div>
+                            <a href="/requests" class="section-link-btn">
+                                İstek Sayfası <i class="fas fa-arrow-right"></i>
+                            </a>
+                        </div>
+                        <div id="profile-requests-container" class="requests-list-grid"></div>
+                    </div>
+                </section>
+
+                <!-- Badges & Achievements Panel -->
+                <section id="panel-badges" class="profile-panel">
+                    <div class="profile-card">
+                        <div class="card-section-header">
+                            <div class="card-section-title">
+                                <i class="fas fa-trophy"></i>
+                                <h2>Rozetler &amp; Başarımlar</h2>
+                            </div>
+                            <span class="badges-summary-pill" id="badges-summary-pill">0 / 37 Kazanıldı</span>
+                        </div>
+
+                        <div class="badges-toolbar">
+                            <div class="badge-filter-group" id="badge-category-filters">
+                                <button type="button" class="badge-filter-pill active" data-cat="ALL">Tümü</button>
+                                <button type="button" class="badge-filter-pill" data-cat="GENEL">Genel</button>
+                                <button type="button" class="badge-filter-pill" data-cat="IZLEME">İzleme</button>
+                                <button type="button" class="badge-filter-pill" data-cat="TOPLULUK">Topluluk</button>
+                                <button type="button" class="badge-filter-pill" data-cat="KESIF">Keşif</button>
+                                <button type="button" class="badge-filter-pill" data-cat="GIZEM">Gizem</button>
+                                <button type="button" class="badge-filter-pill" data-cat="OZEL">Özel</button>
+                            </div>
+                            <div class="badge-filter-group" id="badge-status-filters">
+                                <button type="button" class="badge-status-pill active" data-status="ALL">Hepsi</button>
+                                <button type="button" class="badge-status-pill" data-status="UNLOCKED">Kazanılan</button>
+                                <button type="button" class="badge-status-pill" data-status="LOCKED">Kilitli</button>
+                            </div>
+                        </div>
+
+                        <div id="profile-badges-container" class="badges-grid"></div>
+                    </div>
+                </section>
+
+                <!-- Following Feed Panel -->
+                <section id="panel-feed" class="profile-panel">
+                    <div class="profile-card">
+                        <div class="card-section-header">
+                            <div class="card-section-title">
+                                <i class="fas fa-rss"></i>
+                                <h2>Takip Ettiklerinden Son Aktiviteler</h2>
+                            </div>
+                        </div>
+                        <div id="profile-following-feed-container" class="feed-list-grid"></div>
+                    </div>
+                </section>
+            </div>
             </div>
         </div>
     </main>
 
+    <!-- Edit Bio Modal -->
+    <div id="bio-modal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <span class="close-btn" id="close-bio-modal">&times;</span>
+            <div class="modal-badge-icon">
+                <i class="fas fa-pen-nib"></i>
+            </div>
+            <h2>Biyografiyi Düzenle</h2>
+            <p class="modal-desc">Kendinizden, favori idollerinizden veya sevdiğiniz yapımlardan kısaca bahsedin.</p>
+            <div class="modal-form-group">
+                <textarea id="bio-textarea" class="modal-textarea" maxlength="300" rows="4"
+                    placeholder="Örn: K-Drama ve Tayland dizileri tutkunu..."></textarea>
+                <div class="bio-char-counter">
+                    <span id="bio-char-count">0</span> / 300
+                </div>
+            </div>
+            <div class="modal-footer-actions">
+                <button type="button" class="profile-btn btn-secondary" id="cancel-bio-btn">Vazgeç</button>
+                <button type="button" class="profile-btn btn-primary-glow" id="save-bio-btn">
+                    <i class="fas fa-check"></i> Kaydet
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Privacy Settings Modal -->
+    <div id="privacy-modal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <span class="close-btn" id="close-privacy-modal">&times;</span>
+            <div class="modal-badge-icon">
+                <i class="fas fa-user-shield"></i>
+            </div>
+            <h2>Profil Gizliliği</h2>
+            <p class="modal-desc">Profilinizi ziyaret eden diğer üyelerin hangi alanları görebileceğini seçin.</p>
+            <div class="privacy-toggles-list">
+                <label class="privacy-toggle-row privacy-master-row">
+                    <div class="privacy-toggle-info">
+                        <span class="privacy-toggle-title">Profil Herkese Açık</span>
+                        <span class="privacy-toggle-desc">Kapatıldığında diğer üyeler profil detaylarınızı ve sekmelerinizi göremez</span>
+                    </div>
+                    <input type="checkbox" id="privacy-profile-public" class="privacy-checkbox">
+                    <span class="privacy-switch"></span>
+                </label>
+
+                <div id="privacy-sub-toggles" class="privacy-sub-toggles">
+                <label class="privacy-toggle-row">
+                    <div class="privacy-toggle-info">
+                        <span class="privacy-toggle-title">İzleme Geçmişi</span>
+                        <span class="privacy-toggle-desc">Son izlediğiniz yapımlar ve istatistikleri görünsün</span>
+                    </div>
+                    <input type="checkbox" id="privacy-history" class="privacy-checkbox">
+                    <span class="privacy-switch"></span>
+                </label>
+
+                <label class="privacy-toggle-row">
+                    <div class="privacy-toggle-info">
+                        <span class="privacy-toggle-title">Koleksiyonlar / Listeler</span>
+                        <span class="privacy-toggle-desc">Oluşturduğunuz favori listeleri görünsün</span>
+                    </div>
+                    <input type="checkbox" id="privacy-lists" class="privacy-checkbox">
+                    <span class="privacy-switch"></span>
+                </label>
+
+                <label class="privacy-toggle-row">
+                    <div class="privacy-toggle-info">
+                        <span class="privacy-toggle-title">Yorumlar</span>
+                        <span class="privacy-toggle-desc">Yapımlara yazdığınız onaylı yorumlar görünsün</span>
+                    </div>
+                    <input type="checkbox" id="privacy-comments" class="privacy-checkbox">
+                    <span class="privacy-switch"></span>
+                </label>
+
+                <label class="privacy-toggle-row">
+                    <div class="privacy-toggle-info">
+                        <span class="privacy-toggle-title">İçerik İstekleri</span>
+                        <span class="privacy-toggle-desc">Oluşturduğunuz içerik istekleri görünsün</span>
+                    </div>
+                    <input type="checkbox" id="privacy-requests" class="privacy-checkbox">
+                    <span class="privacy-switch"></span>
+                </label>
+                </div>
+            </div>
+            <div class="modal-footer-actions">
+                <button type="button" class="profile-btn btn-secondary" id="cancel-privacy-btn">İptal</button>
+                <button type="button" class="profile-btn btn-primary-glow" id="save-privacy-btn">
+                    <i class="fas fa-floppy-disk"></i> Tercihleri Kaydet
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cosmetics (Avatar Frame & Profile Title) Modal -->
+    <div id="cosmetics-modal" class="modal" style="display: none;">
+        <div class="modal-content modal-cosmetics">
+            <span class="close-btn" id="close-cosmetics-modal">&times;</span>
+            <div class="modal-badge-icon">
+                <i class="fas fa-wand-magic-sparkles"></i>
+            </div>
+            <h2>Çerçeve &amp; Özel Unvan</h2>
+            <p class="modal-desc">Kazandığın rozetlerle açılan avatar çerçevelerini ve özel unvanları profilinde sergile.</p>
+
+            <div class="cosmetics-section">
+                <h3 class="cosmetics-subtitle"><i class="fas fa-circle-notch"></i> Avatar Çerçevesi</h3>
+                <div class="cosmetics-frames-grid" id="cosmetics-frames-grid"></div>
+            </div>
+
+            <div class="cosmetics-section">
+                <h3 class="cosmetics-subtitle"><i class="fas fa-tag"></i> Özel Unvan</h3>
+                <div class="cosmetics-titles-grid" id="cosmetics-titles-grid"></div>
+            </div>
+
+            <div class="modal-footer-actions">
+                <button type="button" class="profile-btn btn-secondary" id="cancel-cosmetics-btn">Vazgeç</button>
+                <button type="button" class="profile-btn btn-primary-glow" id="save-cosmetics-btn">
+                    <i class="fas fa-check"></i> Uygula
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Followers / Following Modal -->
+    <div id="follow-list-modal" class="modal" style="display: none;">
+        <div class="modal-content modal-follow">
+            <span class="close-btn" id="close-follow-modal">&times;</span>
+            <div class="follow-modal-tabs">
+                <button type="button" class="follow-modal-tab active" data-follow-tab="followers" id="follow-tab-followers">
+                    Takipçiler (<span id="follow-modal-followers-count">0</span>)
+                </button>
+                <button type="button" class="follow-modal-tab" data-follow-tab="following" id="follow-tab-following">
+                    Takip Edilenler (<span id="follow-modal-following-count">0</span>)
+                </button>
+            </div>
+            <div class="follow-modal-list" id="follow-modal-list"></div>
+        </div>
+    </div>
+
+    <!-- Collection Detail Modal -->
+    <div id="collection-detail-modal" class="modal" style="display: none;">
+        <div class="modal-content modal-collection">
+            <span class="close-btn" id="close-collection-modal">&times;</span>
+            <div class="collection-modal-header">
+                <div class="collection-modal-title-wrap">
+                    <div class="collection-modal-icon">
+                        <i class="fas fa-heart"></i>
+                    </div>
+                    <div>
+                        <h2 id="collection-modal-title">Koleksiyon</h2>
+                        <span class="collection-modal-sub" id="collection-modal-count">0 Yapım</span>
+                    </div>
+                </div>
+                <div class="collection-modal-search-wrap" id="collection-modal-search-wrap" style="display: none;">
+                    <i class="fas fa-search"></i>
+                    <input type="text" id="collection-modal-search" placeholder="Koleksiyonda ara...">
+                </div>
+            </div>
+            <div id="collection-modal-grid" class="history-media-grid collection-modal-grid"></div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="profile-toast" class="profile-toast" style="display: none;">
+        <i class="fas fa-check-circle"></i>
+        <span id="profile-toast-text">Kaydedildi</span>
+    </div>
+
+    <!-- Footer -->
     <footer>
         <div class="footer-links">
             <a href="/">Anasayfa</a>
@@ -59,12 +583,10 @@
             <a href="/terms_of_use">Kullanım Şartları</a>
             <a href="/sss">SSS</a>
         </div>
-        <p>&copy;
-            <script>document.write(new Date().getFullYear())</script> BL Dizi. Tüm hakları saklıdır.
-        </p>
+        <p>&copy; <script>document.write(new Date().getFullYear())</script> BL Dizi. Tüm hakları saklıdır.</p>
     </footer>
 
-    <script src="/profile/js/profile.js"></script>
+    <script type="module" src="/profile/js/profile.js?v=20261213-6"></script>
 </body>
 
 </html>

@@ -2,6 +2,7 @@ package com.ses.bldizi.model;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 public class CommentViewModel {
@@ -22,6 +23,7 @@ public class CommentViewModel {
     private String contentSlug;
     private String role;
     private UUID authorId;
+    private List<Map<String, Object>> badges;
 
     public CommentViewModel() {
     }
@@ -160,5 +162,13 @@ public class CommentViewModel {
 
     public void setVerified(boolean verified) {
         this.verified = verified;
+    }
+
+    public List<Map<String, Object>> getBadges() {
+        return badges;
+    }
+
+    public void setBadges(List<Map<String, Object>> badges) {
+        this.badges = badges;
     }
 }

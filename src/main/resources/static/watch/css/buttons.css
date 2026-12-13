@@ -112,6 +112,84 @@
     transform: rotate(90deg);
 }
 
+.watch-info-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+
+.watch-status-pills {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 999px;
+    padding: 4px 6px;
+}
+
+.watch-status-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.78);
+    font-size: 12.5px;
+    font-weight: 600;
+    font-family: 'Montserrat', sans-serif;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    width: auto;
+}
+
+.info-bar .watch-status-btn span {
+    color: inherit;
+    font-size: inherit;
+}
+
+.watch-status-btn:hover:not(:disabled) {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.09);
+}
+
+.watch-status-btn.active[data-status="WATCHING"] {
+    background: rgba(0, 212, 255, 0.18);
+    border-color: rgba(0, 212, 255, 0.58);
+    color: #7be9ff;
+}
+
+.watch-status-btn.active[data-status="COMPLETED"] {
+    background: rgba(46, 204, 113, 0.18);
+    border-color: rgba(46, 204, 113, 0.58);
+    color: #6ef0a4;
+}
+
+@media (max-width: 768px) {
+    .watch-info-left {
+        width: 100%;
+        justify-content: flex-start;
+    }
+
+    .watch-status-pills {
+        border-radius: 14px;
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .info-bar .watch-status-pills .watch-status-btn {
+        width: auto;
+        flex: 1 1 0;
+        justify-content: center;
+        padding: 7px 10px;
+        font-size: 12px;
+    }
+}
+
 /* Comment Submit Button */
 .comment-submit-btn {
     background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-hover) 100%);

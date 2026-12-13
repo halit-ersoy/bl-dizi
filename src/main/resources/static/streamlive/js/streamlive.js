@@ -876,15 +876,22 @@
 
         const userSpan = document.createElement('span');
         userSpan.className = 'fs-chat-toast-user';
-        userSpan.textContent = (msg.nickname || 'Kullanıcı') + ': ';
+
+        if (Array.isArray(msg.badges) && msg.badges.length > 0) {
+            msg.badges.slice(0, 2).forEach(b => {
+                userSpan.appendChild(createStreamUserBadgeEl(b));
+            });
+        }
 
         const isVerified = msg.verified === true || msg.isVerified === true || msg.verified === 'true';
         if (isVerified) {
             const badge = document.createElement('i');
             badge.className = 'fas fa-check-circle verified-badge';
             badge.title = 'Doğrulanmış';
-            userSpan.insertBefore(badge, userSpan.firstChild);
+            userSpan.appendChild(badge);
         }
+
+        userSpan.appendChild(document.createTextNode((msg.nickname || 'Kullanıcı') + ': '));
 
         const textSpan = document.createElement('span');
         textSpan.className = 'fs-chat-toast-text';
@@ -1381,7 +1388,19 @@
 
         const userDiv = document.createElement('span');
         userDiv.className = 'chat-msg-user';
-        userDiv.textContent = msg.nickname || 'Kullanıcı';
+
+        if (msg.nickname) {
+            const nickLink = document.createElement('a');
+            nickLink.href = `/profile/${encodeURIComponent(msg.nickname)}`;
+            nickLink.target = '_blank';
+            nickLink.rel = 'noopener noreferrer';
+            nickLink.className = 'chat-msg-user-link';
+            nickLink.title = 'Profili görüntüle';
+            nickLink.textContent = msg.nickname;
+            userDiv.appendChild(nickLink);
+        } else {
+            userDiv.textContent = 'Kullanıcı';
+        }
 
         const isVerified = msg.verified === true || msg.isVerified === true || msg.verified === 'true';
         if (isVerified) {
@@ -1389,6 +1408,12 @@
             badge.className = 'fas fa-check-circle verified-badge';
             badge.title = 'Doğrulanmış Hesap';
             userDiv.appendChild(badge);
+        }
+
+        if (Array.isArray(msg.badges) && msg.badges.length > 0) {
+            msg.badges.slice(0, 2).forEach(b => {
+                userDiv.appendChild(createStreamUserBadgeEl(b));
+            });
         }
 
         const timeSpan = document.createElement('span');
@@ -1412,6 +1437,18 @@
         if (shouldScroll) {
             scrollChatToBottom();
         }
+    }
+
+    function createStreamUserBadgeEl(b) {
+        const span = document.createElement('span');
+        span.className = 'sl-user-badge';
+        span.style.setProperty('--badge-color', (b && b.colorHex) ? b.colorHex : '#ff4081');
+        span.title = (b && b.name) ? b.name : 'Rozet';
+        const icon = document.createElement('i');
+        const safeIcon = (b && typeof b.icon === 'string' && /^fa-[a-z0-9-]+$/i.test(b.icon)) ? b.icon : 'fa-trophy';
+        icon.className = `fas ${safeIcon}`;
+        span.appendChild(icon);
+        return span;
     }
 
     function scrollChatToBottom() {

@@ -132,11 +132,7 @@ public class WatchHistoryRepository {
                     CASE
                         WHEN H.ContentType = 'movie' THEN M.name
                         WHEN H.ContentType = 'episode' THEN
-                            CASE
-                                WHEN E.name IS NOT NULL AND LEN(LTRIM(RTRIM(E.name))) > 0
-                                THEN CONCAT(S.name, ' - S', E.SeasonNumber, ' B', E.EpisodeNumber, ': ', E.name)
-                                ELSE CONCAT(S.name, ' - Sezon ', E.SeasonNumber, ' Bölüm ', E.EpisodeNumber)
-                            END
+                            CONCAT(COALESCE(S.name, E.name, 'Dizi'), ' - ', E.SeasonNumber, '. Sezon ', E.EpisodeNumber, '. Bölüm')
                         WHEN H.ContentType = 'series' THEN S.name
                         ELSE COALESCE(M.name, S.name, E.name, 'İçerik')
                     END AS displayName,
