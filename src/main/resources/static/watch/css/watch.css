@@ -25,7 +25,7 @@
 @import url('content-details.css');
 
 /* 7) Button styles */
-@import url('buttons.css?v=3');
+@import url('buttons.css?v=4');
 
 /* 8) Responsive styles (always last to override) */
 @import url('responsive.css');

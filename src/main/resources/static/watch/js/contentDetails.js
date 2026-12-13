@@ -27,16 +27,6 @@ async function loadContentDetails(id) {
             spans.forEach(span => contentTitleEl.appendChild(span));
         }
 
-        // Update videoInfo bar under player
-        const videoInfoEl = document.getElementById('videoInfo');
-        if (videoInfoEl) {
-            if (data.type === 'episode') {
-                videoInfoEl.textContent = `${data.seriesTitle || data.title} • ${data.season}. Sezon ${data.episode}. Bölüm`;
-            } else if (data.type === 'movie') {
-                videoInfoEl.textContent = `${data.title} • Film`;
-            }
-        }
-
         // Handle Adult Content Video Blur Overlay
         const adultOverlay = document.getElementById('adultOverlay');
         const videoWrapper = document.querySelector('.video-wrapper');

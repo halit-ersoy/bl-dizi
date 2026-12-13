@@ -119,6 +119,10 @@
     flex-wrap: wrap;
 }
 
+#videoInfo:empty {
+    display: none;
+}
+
 .watch-status-pills {
     display: inline-flex;
     align-items: center;
