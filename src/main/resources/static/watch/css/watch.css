@@ -19,13 +19,13 @@
 @import url('recommendations.css');
 
 /* 6) Comments section */
-@import url('comments.css');
+@import url('comments.css?v=2');
 
 /* 6.5) Content details section */
 @import url('content-details.css');
 
 /* 7) Button styles */
-@import url('buttons.css');
+@import url('buttons.css?v=3');
 
 /* 8) Responsive styles (always last to override) */
 @import url('responsive.css');
