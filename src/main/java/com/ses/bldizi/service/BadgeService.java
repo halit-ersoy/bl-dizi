@@ -383,28 +383,42 @@ public class BadgeService {
         }
         p.put("veteran_member", membershipDays);
 
-        int activeDays = queryInt("SELECT COUNT(*) FROM UserDailyActivity WHERE UserId = ?", uid);
-        int nightDays = queryInt("SELECT COUNT(*) FROM UserDailyActivity WHERE UserId = ? AND HasNightActivity = 1", uid);
-        int maxDailySlots = queryInt("SELECT COALESCE(MAX(VisitSlots), 0) FROM UserDailyActivity WHERE UserId = ?", uid);
-        int distinctMonths = queryInt("SELECT COUNT(DISTINCT FORMAT(ActivityDate, 'yyyy-MM')) FROM UserDailyActivity WHERE UserId = ?", uid);
+        int activeDays = queryInt("SELECT COUNT(*) FROM BLDizi_UserDailyActivity WHERE UserId = ?", uid);
+        int nightDays = queryInt("SELECT COUNT(*) FROM BLDizi_UserDailyActivity WHERE UserId = ? AND HasNightActivity = 1", uid);
+        int maxDailySlots = queryInt("SELECT COALESCE(MAX(VisitSlots), 0) FROM BLDizi_UserDailyActivity WHERE UserId = ?", uid);
+        int distinctMonths = queryInt("SELECT COUNT(DISTINCT FORMAT(ActivityDate, 'yyyy-MM')) FROM BLDizi_UserDailyActivity WHERE UserId = ?", uid);
 
         p.put("loyal_member", activeDays);
         p.put("night_owl", nightDays);
         p.put("im_here", maxDailySlots);
         p.put("like_clockwork", distinctMonths);
 
-        int totalComments = queryInt("SELECT COUNT(*) FROM Comments WHERE UserId = ?", uid);
-        int totalLikesReceived = queryInt("SELECT COALESCE(SUM(LikeCount), 0) FROM Comments WHERE UserId = ?", uid);
-        int spoilerComments = queryInt("SELECT COUNT(*) FROM Comments WHERE UserId = ? AND Spoiler = 1", uid);
+        String blCommentCondition = """
+                (
+                    EXISTS (SELECT 1 FROM Movie m WHERE m.ID = c.ContentId AND (m.MovieType IN ('BL', 'GL') OR m.isBl = 1 OR EXISTS (SELECT 1 FROM MovieCategories mc WHERE mc.MovieID = m.ID AND mc.CategoryID IN (52, 63))))
+                    OR EXISTS (SELECT 1 FROM Series s WHERE s.ID = c.ContentId AND (s.SeriesType IN ('BL', 'GL') OR s.isBl = 1 OR EXISTS (SELECT 1 FROM SeriesCategories sc WHERE sc.SeriesID = s.ID AND sc.CategoryID IN (52, 63))))
+                    OR EXISTS (SELECT 1 FROM Episode e JOIN Series s_ep ON e.SeriesId = s_ep.ID WHERE e.ID = c.ContentId AND (s_ep.SeriesType IN ('BL', 'GL') OR s_ep.isBl = 1 OR EXISTS (SELECT 1 FROM SeriesCategories sc WHERE sc.SeriesID = s_ep.ID AND sc.CategoryID IN (52, 63))))
+                    OR EXISTS (SELECT 1 FROM Upcoming u WHERE u.ID = c.ContentId AND (u.isBl = 1 OR u.Genre IN ('BL', 'GL')))
+                )
+                """;
+
+        int totalComments = queryInt("SELECT COUNT(*) FROM Comments c WHERE c.UserId = ? AND " + blCommentCondition, uid);
+        int totalLikesReceived = queryInt("SELECT COALESCE(SUM(c.LikeCount), 0) FROM Comments c WHERE c.UserId = ? AND " + blCommentCondition, uid);
+        int spoilerComments = queryInt("SELECT COUNT(*) FROM Comments c WHERE c.UserId = ? AND c.Spoiler = 1 AND " + blCommentCondition, uid);
         int maxCommentsSameDayDistinctContent = queryInt("""
                 SELECT COALESCE(MAX(cnt), 0) FROM (
-                    SELECT COUNT(DISTINCT ContentId) AS cnt
-                    FROM Comments
-                    WHERE UserId = ?
-                    GROUP BY CAST(CreatedAt AS DATE)
+                    SELECT COUNT(DISTINCT c.ContentId) AS cnt
+                    FROM Comments c
+                    WHERE c.UserId = ? AND %s
+                    GROUP BY CAST(c.CreatedAt AS DATE)
                 ) T
-                """, uid);
-        int likedCommentsCount = queryInt("SELECT COUNT(DISTINCT CommentId) FROM CommentLikes WHERE UserId = ?", uid);
+                """.formatted(blCommentCondition), uid);
+        int likedCommentsCount = queryInt("""
+                SELECT COUNT(DISTINCT cl.CommentId)
+                FROM CommentLikes cl
+                JOIN Comments c ON cl.CommentId = c.ID
+                WHERE cl.UserId = ? AND %s
+                """.formatted(blCommentCondition), uid);
 
         p.put("comment_master", totalComments);
         p.put("legend_contributor", totalComments);
@@ -413,11 +427,11 @@ public class BadgeService {
         p.put("fast_fingers", maxCommentsSameDayDistinctContent);
         p.put("keyboard_monster", likedCommentsCount);
 
-        int distinctContentVisits = queryInt("SELECT COUNT(DISTINCT ContentId) FROM UserContentVisit WHERE UserId = ?", uid);
-        int maxSameContentVisits = queryInt("SELECT COALESCE(MAX(VisitCount), 0) FROM UserContentVisit WHERE UserId = ?", uid);
+        int distinctContentVisits = queryInt("SELECT COUNT(DISTINCT ContentId) FROM BLDizi_UserContentVisit WHERE UserId = ?", uid);
+        int maxSameContentVisits = queryInt("SELECT COALESCE(MAX(VisitCount), 0) FROM BLDizi_UserContentVisit WHERE UserId = ?", uid);
         int distinctWatchedOrVisited = queryInt("""
                 SELECT COUNT(DISTINCT ContentId) FROM (
-                    SELECT ContentId FROM UserContentVisit WHERE UserId = ?
+                    SELECT ContentId FROM BLDizi_UserContentVisit WHERE UserId = ?
                     UNION
                     SELECT ContentId FROM BLDizi_UserWatchHistory WHERE UserID = ?
                 ) X
@@ -474,18 +488,19 @@ public class BadgeService {
                     FROM Comments reply
                     JOIN Comments parent ON reply.ParentId = parent.ID
                     WHERE reply.UserId = ? AND parent.UserId IS NOT NULL
+                      AND EXISTS (SELECT 1 FROM Comments c WHERE c.ID = reply.ID AND %s)
                     UNION
                     SELECT c.UserId AS OtherUser
                     FROM CommentLikes cl
                     JOIN Comments c ON cl.CommentId = c.ID
-                    WHERE cl.UserId = ? AND c.UserId IS NOT NULL
+                    WHERE cl.UserId = ? AND c.UserId IS NOT NULL AND %s
                 ) S
                 WHERE OtherUser != ?
-                """, uid, uid, uid, uid, uid);
+                """.formatted(blCommentCondition, blCommentCondition), uid, uid, uid, uid, uid);
         p.put("social_butterfly", socialInteractions);
 
-        int requestsCount = queryInt("SELECT COUNT(*) FROM ContentRequest WHERE UserId = ?", uid);
-        int ratedSeriesCount = queryInt("SELECT COUNT(DISTINCT SeriesId) FROM SeriesRating WHERE UserId = ?", uid);
+        int requestsCount = queryInt("SELECT COUNT(*) FROM ContentRequest WHERE UserId = ? AND (IsBl = 1 OR LOWER(COALESCE(Platform, '')) = 'bldizi')", uid);
+        int ratedSeriesCount = queryInt("SELECT COUNT(DISTINCT SeriesId) FROM BLDizi_SeriesRating WHERE UserId = ?", uid);
         p.put("request_hunter", requestsCount);
         p.put("reviewer", ratedSeriesCount);
 
@@ -499,9 +514,9 @@ public class BadgeService {
         p.put("founders_favorite", badgeRepository.hasEvent(userId, "FOUNDERS_FAVORITE") ? 1 : 0);
 
         boolean hasJan1 = badgeRepository.hasEvent(userId, "NEW_YEAR_FIRST")
-                || queryInt("SELECT COUNT(*) FROM UserDailyActivity WHERE UserId = ? AND MONTH(ActivityDate) = 1 AND DAY(ActivityDate) = 1", uid) > 0;
+                || queryInt("SELECT COUNT(*) FROM BLDizi_UserDailyActivity WHERE UserId = ? AND MONTH(ActivityDate) = 1 AND DAY(ActivityDate) = 1", uid) > 0;
         boolean hasDec31 = badgeRepository.hasEvent(userId, "YEAR_END_GUEST")
-                || queryInt("SELECT COUNT(*) FROM UserDailyActivity WHERE UserId = ? AND MONTH(ActivityDate) = 12 AND DAY(ActivityDate) = 31", uid) > 0;
+                || queryInt("SELECT COUNT(*) FROM BLDizi_UserDailyActivity WHERE UserId = ? AND MONTH(ActivityDate) = 12 AND DAY(ActivityDate) = 31", uid) > 0;
         p.put("new_year_first", hasJan1 ? 1 : 0);
         p.put("year_end_guest", hasDec31 ? 1 : 0);
 
@@ -512,7 +527,7 @@ public class BadgeService {
         try {
             List<LocalDate> dates = jdbcTemplate.query("""
                     SELECT DISTINCT CAST(FirstVisitedAt AS DATE) AS VisitDate
-                    FROM UserContentVisit
+                    FROM BLDizi_UserContentVisit
                     WHERE UserId = ?
                     ORDER BY VisitDate ASC
                     """, (rs, rowNum) -> rs.getDate("VisitDate").toLocalDate(), userId.toString());

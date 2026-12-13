@@ -198,6 +198,8 @@ public class PersonRepository {
                 executeSqlWithRetry("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('[Person]') AND name = 'isProfilePublic') ALTER TABLE [Person] ADD isProfilePublic BIT DEFAULT 1");
                 executeSqlWithRetry("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('[Person]') AND name = 'avatarFrame') ALTER TABLE [Person] ADD avatarFrame NVARCHAR(64) NULL");
                 executeSqlWithRetry("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('[Person]') AND name = 'profileTitle') ALTER TABLE [Person] ADD profileTitle NVARCHAR(64) NULL");
+                executeSqlWithRetry("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('[Person]') AND name = 'blAvatarFrame') ALTER TABLE [Person] ADD blAvatarFrame NVARCHAR(64) NULL");
+                executeSqlWithRetry("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('[Person]') AND name = 'blProfileTitle') ALTER TABLE [Person] ADD blProfileTitle NVARCHAR(64) NULL");
 
                 executeSqlWithRetry("UPDATE [Person] SET showWatchHistory = 1 WHERE showWatchHistory IS NULL");
                 executeSqlWithRetry("UPDATE [Person] SET showLists = 1 WHERE showLists IS NULL");
@@ -372,7 +374,7 @@ public class PersonRepository {
     public Optional<Person> findById(UUID id) {
         if (id == null) return Optional.empty();
         ensureSchema();
-        String sql = "SELECT ID, nickname, name, surname, email, password, isBanned, banReason, role, allowMessages, isVerified, bio, createdAt, showWatchHistory, showLists, showComments, showRequests, isProfilePublic, avatarFrame, profileTitle FROM [Person] WHERE ID = ?";
+        String sql = "SELECT ID, nickname, name, surname, email, password, isBanned, banReason, role, allowMessages, isVerified, bio, createdAt, showWatchHistory, showLists, showComments, showRequests, isProfilePublic, blAvatarFrame AS avatarFrame, blProfileTitle AS profileTitle FROM [Person] WHERE ID = ?";
         List<Person> list = jdbcTemplate.query(sql, (rs, rowNum) -> mapFullPerson(rs), id.toString());
         return list.isEmpty() ? Optional.empty() : Optional.of(list.getFirst());
     }
@@ -380,14 +382,14 @@ public class PersonRepository {
     public Optional<Person> findByNickname(String nickname) {
         if (nickname == null || nickname.isBlank()) return Optional.empty();
         ensureSchema();
-        String sql = "SELECT ID, nickname, name, surname, email, password, isBanned, banReason, role, allowMessages, isVerified, bio, createdAt, showWatchHistory, showLists, showComments, showRequests, isProfilePublic, avatarFrame, profileTitle FROM [Person] WHERE nickname = ?";
+        String sql = "SELECT ID, nickname, name, surname, email, password, isBanned, banReason, role, allowMessages, isVerified, bio, createdAt, showWatchHistory, showLists, showComments, showRequests, isProfilePublic, blAvatarFrame AS avatarFrame, blProfileTitle AS profileTitle FROM [Person] WHERE nickname = ?";
         List<Person> list = jdbcTemplate.query(sql, (rs, rowNum) -> mapFullPerson(rs), nickname.trim());
         return list.isEmpty() ? Optional.empty() : Optional.of(list.getFirst());
     }
 
     public Optional<Person> findByNicknameOrEmail(String usernameOrEmail) {
         ensureSchema();
-        String sql = "SELECT TOP 1 ID, nickname, name, surname, email, password, isBanned, banReason, role, allowMessages, isVerified, bio, createdAt, showWatchHistory, showLists, showComments, showRequests, isProfilePublic, avatarFrame, profileTitle FROM [Person] WHERE nickname = ? OR email = ?";
+        String sql = "SELECT TOP 1 ID, nickname, name, surname, email, password, isBanned, banReason, role, allowMessages, isVerified, bio, createdAt, showWatchHistory, showLists, showComments, showRequests, isProfilePublic, blAvatarFrame AS avatarFrame, blProfileTitle AS profileTitle FROM [Person] WHERE nickname = ? OR email = ?";
         List<Person> list = jdbcTemplate.query(sql, (rs, rowNum) -> mapFullPerson(rs), usernameOrEmail, usernameOrEmail);
 
         return list.isEmpty() ? Optional.empty() : Optional.of(list.getFirst());
@@ -432,7 +434,7 @@ public class PersonRepository {
             ensureSchema();
             UUID cookieUuid = UUID.fromString(cookie.trim());
             String sql = """
-                SELECT TOP 1 P.ID, P.nickname, P.name, P.surname, P.email, P.isBanned, P.banReason, P.role, P.allowMessages, P.isVerified, P.bio, P.createdAt, P.showWatchHistory, P.showLists, P.showComments, P.showRequests, P.isProfilePublic, P.avatarFrame, P.profileTitle
+                SELECT TOP 1 P.ID, P.nickname, P.name, P.surname, P.email, P.isBanned, P.banReason, P.role, P.allowMessages, P.isVerified, P.bio, P.createdAt, P.showWatchHistory, P.showLists, P.showComments, P.showRequests, P.isProfilePublic, P.blAvatarFrame AS avatarFrame, P.blProfileTitle AS profileTitle
                 FROM [Person] P
                 WHERE P.cookie = ? OR EXISTS (
                     SELECT 1 FROM [dbo].[UserSession] US
@@ -781,7 +783,7 @@ public class PersonRepository {
 
     public void updateCosmetics(UUID userId, String avatarFrame, String profileTitle) {
         ensureSchema();
-        String sql = "UPDATE [Person] SET avatarFrame = ?, profileTitle = ? WHERE ID = ?";
+        String sql = "UPDATE [Person] SET blAvatarFrame = ?, blProfileTitle = ? WHERE ID = ?";
         jdbcTemplate.update(sql, avatarFrame, profileTitle, userId.toString());
     }
 }

@@ -69,8 +69,6 @@ public class ProfileService {
         Map<String, Object> profileMap = new LinkedHashMap<>();
         profileMap.put("id", target.getId().toString());
         profileMap.put("nickname", target.getNickname());
-        profileMap.put("name", target.getName());
-        profileMap.put("surname", target.getSurname());
         profileMap.put("role", target.getRole() != null ? target.getRole() : "USER");
         profileMap.put("isVerified", target.isVerified());
         profileMap.put("bio", (profileVisible && target.getBio() != null) ? target.getBio() : "");
@@ -269,6 +267,12 @@ public class ProfileService {
                       AND (p.isBanned = 0 OR p.isBanned IS NULL)
                       AND (p.isProfilePublic = 1 OR p.isProfilePublic IS NULL)
                       AND (p.showComments = 1 OR p.showComments IS NULL)
+                      AND (
+                          (m.ID IS NOT NULL AND (m.MovieType IN ('BL', 'GL') OR m.isBl = 1 OR EXISTS (SELECT 1 FROM MovieCategories mc_bl WHERE mc_bl.MovieID = m.ID AND mc_bl.CategoryID IN (52, 63))))
+                          OR (s.ID IS NOT NULL AND (s.SeriesType IN ('BL', 'GL') OR s.isBl = 1 OR EXISTS (SELECT 1 FROM SeriesCategories sc_bl WHERE sc_bl.SeriesID = s.ID AND sc_bl.CategoryID IN (52, 63))))
+                          OR (s_ep.ID IS NOT NULL AND (s_ep.SeriesType IN ('BL', 'GL') OR s_ep.isBl = 1 OR EXISTS (SELECT 1 FROM SeriesCategories sc_bl2 WHERE sc_bl2.SeriesID = s_ep.ID AND sc_bl2.CategoryID IN (52, 63))))
+                          OR (u.ID IS NOT NULL AND (u.isBl = 1 OR u.Genre IN ('BL', 'GL')))
+                      )
                     ORDER BY c.CreatedAt DESC
                     """;
             for (Map<String, Object> row : jdbcTemplate.queryForList(commentsFeedSql, viewerId.toString())) {
@@ -433,9 +437,20 @@ public class ProfileService {
             String sql = """
                     SELECT
                         COUNT(*) AS commentsCount,
-                        COALESCE(SUM(LikeCount), 0) AS totalLikes
-                    FROM Comments
-                    WHERE UserId = ? AND (? = 1 OR IsApproved = 1)
+                        COALESCE(SUM(c.LikeCount), 0) AS totalLikes
+                    FROM Comments c
+                    LEFT JOIN Movie m ON c.ContentId = m.ID
+                    LEFT JOIN Series s ON c.ContentId = s.ID
+                    LEFT JOIN Episode e ON c.ContentId = e.ID
+                    LEFT JOIN Series s_ep ON e.SeriesId = s_ep.ID
+                    LEFT JOIN Upcoming u ON c.ContentId = u.ID
+                    WHERE c.UserId = ? AND (? = 1 OR c.IsApproved = 1)
+                      AND (
+                          (m.ID IS NOT NULL AND (m.MovieType IN ('BL', 'GL') OR m.isBl = 1 OR EXISTS (SELECT 1 FROM MovieCategories mc_bl WHERE mc_bl.MovieID = m.ID AND mc_bl.CategoryID IN (52, 63))))
+                          OR (s.ID IS NOT NULL AND (s.SeriesType IN ('BL', 'GL') OR s.isBl = 1 OR EXISTS (SELECT 1 FROM SeriesCategories sc_bl WHERE sc_bl.SeriesID = s.ID AND sc_bl.CategoryID IN (52, 63))))
+                          OR (s_ep.ID IS NOT NULL AND (s_ep.SeriesType IN ('BL', 'GL') OR s_ep.isBl = 1 OR EXISTS (SELECT 1 FROM SeriesCategories sc_bl2 WHERE sc_bl2.SeriesID = s_ep.ID AND sc_bl2.CategoryID IN (52, 63))))
+                          OR (u.ID IS NOT NULL AND (u.isBl = 1 OR u.Genre IN ('BL', 'GL')))
+                      )
                     """;
             Map<String, Object> row = jdbcTemplate.queryForMap(sql, userId.toString(), includePending ? 1 : 0);
             stats.put("commentsCount", toInt(row.get("commentsCount")));
@@ -483,6 +498,12 @@ public class ProfileService {
                     LEFT JOIN Series s_ep ON e.SeriesId = s_ep.ID
                     LEFT JOIN Upcoming u ON c.ContentId = u.ID
                     WHERE c.UserId = ? AND (? = 1 OR c.IsApproved = 1)
+                      AND (
+                          (m.ID IS NOT NULL AND (m.MovieType IN ('BL', 'GL') OR m.isBl = 1 OR EXISTS (SELECT 1 FROM MovieCategories mc_bl WHERE mc_bl.MovieID = m.ID AND mc_bl.CategoryID IN (52, 63))))
+                          OR (s.ID IS NOT NULL AND (s.SeriesType IN ('BL', 'GL') OR s.isBl = 1 OR EXISTS (SELECT 1 FROM SeriesCategories sc_bl WHERE sc_bl.SeriesID = s.ID AND sc_bl.CategoryID IN (52, 63))))
+                          OR (s_ep.ID IS NOT NULL AND (s_ep.SeriesType IN ('BL', 'GL') OR s_ep.isBl = 1 OR EXISTS (SELECT 1 FROM SeriesCategories sc_bl2 WHERE sc_bl2.SeriesID = s_ep.ID AND sc_bl2.CategoryID IN (52, 63))))
+                          OR (u.ID IS NOT NULL AND (u.isBl = 1 OR u.Genre IN ('BL', 'GL')))
+                      )
                     ORDER BY c.CreatedAt DESC
                     """;
             List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql, userId.toString(), includePending ? 1 : 0);
@@ -506,7 +527,7 @@ public class ProfileService {
                         COUNT(*) AS totalCount,
                         COALESCE(SUM(CASE WHEN Status IN ('COMPLETED', 'APPROVED', 'EKLENDI') THEN 1 ELSE 0 END), 0) AS completedCount
                     FROM ContentRequest
-                    WHERE UserId = ?
+                    WHERE UserId = ? AND (IsBl = 1 OR LOWER(COALESCE(Platform, '')) = 'bldizi')
                     """;
             Map<String, Object> row = jdbcTemplate.queryForMap(sql, userId.toString());
             stats.put("requestsCount", toInt(row.get("totalCount")));
@@ -531,7 +552,7 @@ public class ProfileService {
                         VoteCount AS voteCount,
                         CreatedAt AS createdAt
                     FROM ContentRequest
-                    WHERE UserId = ?
+                    WHERE UserId = ? AND (IsBl = 1 OR LOWER(COALESCE(Platform, '')) = 'bldizi')
                     ORDER BY CreatedAt DESC
                     """;
             List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql, userId.toString());
@@ -591,6 +612,47 @@ public class ProfileService {
                         GROUP BY COALESCE(M.Country, S.Country)
                         """;
                 for (Map<String, Object> r : jdbcTemplate.queryForList(countryHistorySql, userId)) {
+                    String code = (String) r.get("country");
+                    if (code != null && !code.isBlank()) {
+                        String mapped = mapCountryCodeToName(code);
+                        countryCounts.merge(mapped, toInt(r.get("cnt")), Integer::sum);
+                    }
+                }
+            } catch (Exception ignored) {}
+
+            try {
+                String genreStatusSql = """
+                        SELECT C.Name AS name, COUNT(*) AS cnt
+                        FROM BLDizi_UserWatchStatus W
+                        LEFT JOIN Episode E ON W.ContentType = 'episode' AND W.ContentId = E.ID
+                        LEFT JOIN MovieCategories MC ON W.ContentType = 'movie' AND MC.MovieID = W.ContentId
+                        LEFT JOIN SeriesCategories SC ON (W.ContentType = 'series' AND SC.SeriesID = W.ContentId)
+                                                      OR (W.ContentType = 'episode' AND SC.SeriesID = E.SeriesId)
+                        JOIN Categories C ON C.ID = COALESCE(MC.CategoryID, SC.CategoryID)
+                        WHERE W.UserId = ? AND W.Status IN ('WATCHING', 'COMPLETED')
+                        GROUP BY C.Name
+                        """;
+                for (Map<String, Object> r : jdbcTemplate.queryForList(genreStatusSql, userId.toString())) {
+                    String name = (String) r.get("name");
+                    if (name != null && !name.isBlank()) {
+                        genreCounts.merge(name.trim(), toInt(r.get("cnt")), Integer::sum);
+                    }
+                }
+            } catch (Exception ignored) {}
+
+            try {
+                String countryStatusSql = """
+                        SELECT COALESCE(M.Country, S.Country) AS country, COUNT(*) AS cnt
+                        FROM BLDizi_UserWatchStatus W
+                        LEFT JOIN Movie M ON W.ContentType = 'movie' AND W.ContentId = M.ID
+                        LEFT JOIN Episode E ON W.ContentType = 'episode' AND W.ContentId = E.ID
+                        LEFT JOIN Series S ON (W.ContentType = 'series' AND S.ID = W.ContentId)
+                                           OR (W.ContentType = 'episode' AND S.ID = E.SeriesId)
+                        WHERE W.UserId = ? AND W.Status IN ('WATCHING', 'COMPLETED')
+                          AND COALESCE(M.Country, S.Country) IS NOT NULL AND COALESCE(M.Country, S.Country) != ''
+                        GROUP BY COALESCE(M.Country, S.Country)
+                        """;
+                for (Map<String, Object> r : jdbcTemplate.queryForList(countryStatusSql, userId.toString())) {
                     String code = (String) r.get("country");
                     if (code != null && !code.isBlank()) {
                         String mapped = mapCountryCodeToName(code);

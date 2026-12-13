@@ -118,10 +118,10 @@ function renderProfile(data) {
     // Avatar + Future Frame Hook
     renderAvatar(p);
 
-    // Name, Verified, Role
+    // Nickname, Verified, Role
     const fullNameEl = document.getElementById('profile-fullname');
-    const fullName = `${p.name || ''} ${p.surname || ''}`.trim() || p.nickname || 'Kullanıcı';
-    if (fullNameEl) fullNameEl.textContent = fullName;
+    const displayNickname = p.nickname || 'Kullanıcı';
+    if (fullNameEl) fullNameEl.textContent = displayNickname;
 
     const verifiedEl = document.getElementById('profile-verified-badge');
     if (verifiedEl) verifiedEl.style.display = p.isVerified ? 'inline-flex' : 'none';
@@ -144,9 +144,6 @@ function renderProfile(data) {
             titleBadgeEl.style.display = 'none';
         }
     }
-
-    const nicknameEl = document.getElementById('profile-nickname');
-    if (nicknameEl) nicknameEl.textContent = `@${p.nickname || ''}`;
 
     const joinedEl = document.getElementById('profile-joined-text');
     if (joinedEl) {
@@ -235,6 +232,81 @@ function renderProfile(data) {
     }
     if (p.isOwnProfile) {
         renderFollowingFeed(data.followingFeed || []);
+    }
+
+    applySectionVisibility(visibility, Boolean(p.achievementMeta && p.achievementMeta.enabled), p.isOwnProfile);
+}
+
+function applySectionVisibility(visibility, badgesEnabled, isOwnProfile) {
+    const showHistory = Boolean(visibility.historyVisible);
+    const showLists = Boolean(visibility.listsVisible);
+    const showComments = Boolean(visibility.commentsVisible);
+    const showRequests = Boolean(visibility.requestsVisible);
+    const showOverview = showHistory || showLists || showComments;
+
+    const statWatched = document.querySelector('.stat-card[data-stat="watched"]');
+    const statComments = document.querySelector('.stat-card[data-stat="comments"]');
+    const statLists = document.querySelector('.stat-card[data-stat="lists"]');
+    const statRequests = document.querySelector('.stat-card[data-stat="requests"]');
+    const statBadges = document.getElementById('stat-achievements-slot');
+    if (statWatched) statWatched.style.display = showHistory ? '' : 'none';
+    if (statComments) statComments.style.display = showComments ? '' : 'none';
+    if (statLists) statLists.style.display = showLists ? '' : 'none';
+    if (statRequests) statRequests.style.display = showRequests ? '' : 'none';
+
+    const statsGrid = document.getElementById('profile-stats-grid');
+    if (statsGrid) {
+        const anyStatVisible = showHistory || showComments || showLists || showRequests
+            || (statBadges && statBadges.style.display !== 'none');
+        statsGrid.style.display = anyStatVisible ? '' : 'none';
+    }
+
+    const recentCard = document.querySelector('.overview-recent-card');
+    const distCard = document.querySelector('.overview-dist-card');
+    const overviewGrid = document.querySelector('.overview-grid');
+    const commentsCard = document.querySelector('.overview-comments-card');
+    if (recentCard) recentCard.style.display = showHistory ? '' : 'none';
+    if (distCard) distCard.style.display = (showHistory || showLists) ? '' : 'none';
+    if (overviewGrid) overviewGrid.style.display = (showHistory || showLists) ? '' : 'none';
+    if (commentsCard) commentsCard.style.display = showComments ? '' : 'none';
+
+    const tabMap = {
+        overview: showOverview,
+        lists: showLists,
+        comments: showComments,
+        history: showHistory,
+        statuses: showHistory,
+        requests: showRequests,
+        badges: badgesEnabled,
+        feed: isOwnProfile
+    };
+
+    Object.entries(tabMap).forEach(([tabKey, visible]) => {
+        const tabBtn = document.querySelector(`.profile-tab[data-tab="${tabKey}"]`);
+        const panelEl = document.getElementById(`panel-${tabKey}`);
+        if (tabBtn) {
+            tabBtn.hidden = !visible;
+            tabBtn.style.display = visible ? 'inline-flex' : 'none';
+        }
+        if (panelEl && !visible) {
+            panelEl.hidden = true;
+            panelEl.style.display = 'none';
+            panelEl.classList.remove('active');
+        }
+    });
+
+    const tabsBar = document.querySelector('.profile-tabs-bar');
+    const visibleTabs = Array.from(document.querySelectorAll('.profile-tab'))
+        .filter(btn => btn.style.display !== 'none' && !btn.hidden);
+    if (tabsBar) {
+        tabsBar.style.display = visibleTabs.length ? '' : 'none';
+    }
+
+    const activeTab = document.querySelector('.profile-tab.active');
+    if (!activeTab || activeTab.style.display === 'none' || activeTab.hidden) {
+        if (visibleTabs.length > 0) {
+            switchTab(visibleTabs[0].dataset.tab);
+        }
     }
 }
 
@@ -628,9 +700,6 @@ function renderStats(stats, visibility) {
         if (watchedSub) {
             watchedSub.textContent = `${stats.watchedMoviesCount ?? 0} Film • ${stats.watchedEpisodesCount ?? 0} Bölüm (${durationLabel})`;
         }
-    } else {
-        if (watchedVal) watchedVal.textContent = 'Gizli';
-        if (watchedSub) watchedSub.textContent = 'Kullanıcı tarafından gizlendi';
     }
 
     const commentsVal = document.getElementById('stat-comments-count');
@@ -638,9 +707,6 @@ function renderStats(stats, visibility) {
     if (visibility.commentsVisible) {
         if (commentsVal) commentsVal.textContent = formatNumber(stats.commentsCount ?? 0);
         if (commentsSub) commentsSub.textContent = `${formatNumber(stats.totalLikesReceived ?? 0)} Beğeni aldı`;
-    } else {
-        if (commentsVal) commentsVal.textContent = 'Gizli';
-        if (commentsSub) commentsSub.textContent = 'Kullanıcı tarafından gizlendi';
     }
 
     const listsVal = document.getElementById('stat-lists-count');
@@ -648,9 +714,6 @@ function renderStats(stats, visibility) {
     if (visibility.listsVisible) {
         if (listsVal) listsVal.textContent = formatNumber(stats.listsCount ?? 0);
         if (listsSub) listsSub.textContent = `${formatNumber(stats.savedItemsCount ?? 0)} Kayıtlı yapım`;
-    } else {
-        if (listsVal) listsVal.textContent = 'Gizli';
-        if (listsSub) listsSub.textContent = 'Kullanıcı tarafından gizlendi';
     }
 
     const reqVal = document.getElementById('stat-requests-count');
@@ -658,9 +721,6 @@ function renderStats(stats, visibility) {
     if (visibility.requestsVisible) {
         if (reqVal) reqVal.textContent = formatNumber(stats.requestsCount ?? 0);
         if (reqSub) reqSub.textContent = `${formatNumber(stats.completedRequestsCount ?? 0)} Eklendi`;
-    } else {
-        if (reqVal) reqVal.textContent = 'Gizli';
-        if (reqSub) reqSub.textContent = 'Kullanıcı tarafından gizlendi';
     }
 }
 
@@ -1550,25 +1610,24 @@ async function loadFollowModalTab(tab) {
         }
 
         listEl.innerHTML = users.map(u => {
-            const fullName = `${u.name || ''} ${u.surname || ''}`.trim() || u.nickname;
-            const initial = (u.nickname || 'U').charAt(0).toUpperCase();
+            const nick = u.nickname || 'Kullanıcı';
+            const initial = nick.charAt(0).toUpperCase();
             const imgUrl = `/media/profile/${encodeURIComponent(u.id)}`;
             const verifiedHtml = u.isVerified ? '<i class="fas fa-check-circle" style="color:#1da1f2;font-size:0.85rem;"></i>' : '';
             const followBtnHtml = (p.isAuthenticated && !u.isOwn)
-                ? `<button type="button" class="profile-btn btn-secondary follow-row-btn" data-follow-nick="${escapeHtml(u.nickname)}">
+                ? `<button type="button" class="profile-btn btn-secondary follow-row-btn" data-follow-nick="${escapeHtml(nick)}">
                         ${u.isFollowing ? 'Takip Ediliyor' : 'Takip Et'}
                    </button>`
                 : '';
 
             return `
                 <div class="follow-user-row">
-                    <a href="/profile/${encodeURIComponent(u.nickname)}" class="follow-user-link">
+                    <a href="/profile/${encodeURIComponent(nick)}" class="follow-user-link">
                         <div class="follow-user-avatar" style="background-image: url('${imgUrl}'); color: transparent;" onerror="this.style.backgroundImage='none';this.style.color='#0b0c10'">
                             ${escapeHtml(initial)}
                         </div>
                         <div class="follow-user-info">
-                            <span class="follow-user-name">${escapeHtml(fullName)} ${verifiedHtml}</span>
-                            <span class="follow-user-handle">@${escapeHtml(u.nickname)}</span>
+                            <span class="follow-user-name">@${escapeHtml(nick)} ${verifiedHtml}</span>
                         </div>
                     </a>
                     ${followBtnHtml}
