@@ -30,7 +30,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (pageTitleEl) pageTitleEl.textContent = pageTitle;
-    document.title = `${pageTitle} - BL Dizi`;
+    document.title = `${pageTitle} - BLD`;
 
     // State
     const state = {

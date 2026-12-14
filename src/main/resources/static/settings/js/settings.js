@@ -408,7 +408,7 @@ function initNotificationToggles() {
             if (perm === 'granted') {
                 setNotificationPreference(true);
                 await subscribeToWebPush();
-                showBrowserNotification('BLDizi', {
+                showBrowserNotification('BLD', {
                     body: 'Bildirimler açıldı. Site kapalıyken bile anlık bildirim alacaksınız.',
                     tag: 'bldizi_welcome'
                 });
@@ -419,7 +419,7 @@ function initNotificationToggles() {
         } else {
             setNotificationPreference(true);
             await subscribeToWebPush();
-            showBrowserNotification('BLDizi', {
+            showBrowserNotification('BLD', {
                 body: 'Bildirimler açıldı. Site kapalıyken bile anlık bildirim alacaksınız.',
                 tag: 'bldizi_welcome'
             });

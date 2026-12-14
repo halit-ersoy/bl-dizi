@@ -89,7 +89,7 @@ public class WebPushService {
 
             // 3. Construct payload
             PushPayloadDto payload = new PushPayloadDto();
-            payload.setTitle(title != null ? title : "BL Dizi");
+            payload.setTitle(title != null ? title : "BLD");
             payload.setBody(displayBody);
             payload.setUrl(url != null ? url : "/");
             payload.setTag(tag != null ? tag : ("bldizi_" + System.currentTimeMillis()));

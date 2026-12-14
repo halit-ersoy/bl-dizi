@@ -257,7 +257,7 @@ public class VideoController {
                 }
 
                 if (plot == null || plot.isBlank()) {
-                    plot = "Bu yapım çok yakında BL Dizi platformunda yayınlanacaktır. Yayın tarihini ve geri sayımı takip edebilirsiniz.";
+                    plot = "Bu yapım çok yakında BLD platformunda yayınlanacaktır. Yayın tarihini ve geri sayımı takip edebilirsiniz.";
                 }
                 if (genres.isEmpty()) {
                     String g = (String) u.get("Genre");

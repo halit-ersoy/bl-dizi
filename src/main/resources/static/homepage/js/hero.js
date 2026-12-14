@@ -40,7 +40,7 @@ export function initHero() {
             slide.className = `hero-video-container ${idx === 0 ? 'active' : ''}`;
             slide.dataset.index = idx;
 
-            const categoryText = item.category || 'BL Dizi';
+            const categoryText = item.category || 'BLD';
             const countryText = formatHeroCountry(item.country);
             const yearText = item.releaseYear ? `<span><i class="far fa-calendar-alt"></i> ${item.releaseYear}</span>` : '';
 

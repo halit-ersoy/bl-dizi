@@ -42,8 +42,8 @@ export function initHeroCarousel() {
             container.className = `hero-video-container ${index === 0 ? 'active' : ''}`;
             container.dataset.index = index;
 
-            const category = hero.category ? hero.category.replace(/,$/, '') : 'BL Dizi';
-            const typeText = (hero.type || 'BL DİZİ').toUpperCase().replace('SOAPOPERA', 'DİZİ').replace('MOVIE', 'FİLM');
+            const category = hero.category ? hero.category.replace(/,$/, '') : 'BLD';
+            const typeText = (hero.type || 'BLD').toUpperCase().replace('SOAPOPERA', 'DİZİ').replace('MOVIE', 'FİLM');
 
             const isImageValue = hero.isImage !== undefined ? hero.isImage : 
                                  (hero.IsImage !== undefined ? hero.IsImage : 

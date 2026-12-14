@@ -100,6 +100,7 @@ public class BadgeService {
         }
         String normalized = attempt == null ? "" : attempt.trim().toUpperCase(Locale.ROOT).replaceAll("[\\s\\-?]+", "");
         if (!CIPHER_ANSWER.equals(normalized) && !"BLDIZI2026".equals(normalized)
+                && !"BLD".equals(normalized) && !"BLD2026".equals(normalized)
                 && !"WHODATIDOLS".equals(normalized) && !"WDI2026".equals(normalized) && !"IDOLS".equals(normalized)) {
             return Map.of("success", false, "message", "Şifre yanlış! İpuçlarını tekrar kontrol et.");
         }

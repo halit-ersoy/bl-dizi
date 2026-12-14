@@ -107,7 +107,7 @@ function renderProfile(data) {
     const visibility = data.visibility || {};
 
     // Document title
-    document.title = `@${p.nickname || 'Profil'} - BL DİZİ`;
+    document.title = `@${p.nickname || 'Profil'} - BLD`;
 
     // Header navigation pill (only shown when visiting someone else's profile)
     const myProfileBtn = document.getElementById('header-my-profile-btn');

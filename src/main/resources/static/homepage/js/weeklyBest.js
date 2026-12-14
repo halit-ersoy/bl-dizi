@@ -77,7 +77,7 @@ export function initWeeklyBest() {
                 </div>
                 <div class="card-content">
                     <div class="card-title">${item.title}</div>
-                    <div class="card-info">${item.info || 'BL Dizi'}</div>
+                    <div class="card-info">${item.info || 'BLD'}</div>
                 </div>
             `;
             const img = card.querySelector('img');

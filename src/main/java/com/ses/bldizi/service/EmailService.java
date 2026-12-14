@@ -30,9 +30,9 @@ public class EmailService {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
 
-            helper.setFrom(fromAddress, "BL Dizi");
+            helper.setFrom(fromAddress, "BLD");
             helper.setTo(email);
-            helper.setSubject("BL Dizi - Hesap Doğrulama Kodu");
+            helper.setSubject("BLD - Hesap Doğrulama Kodu");
 
             String htmlContent = buildVerificationEmailTemplate(code);
             helper.setText(htmlContent, true);
@@ -48,7 +48,7 @@ public class EmailService {
     private String buildVerificationEmailTemplate(String code) {
         return "<div style='font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:20px;background:#18181c;color:#fff;border-radius:10px;border:1px solid #ff4081;'>"
                 + "<div style='text-align:center;margin-bottom:30px;'>"
-                + "<h1 style='color:#ff4081;margin:0;letter-spacing:2px;'>BL DİZİ</h1>"
+                + "<h1 style='color:#ff4081;margin:0;letter-spacing:2px;'>BLD</h1>"
                 + "<p style='color:#ccc;font-size:16px;margin-top:10px;'>Hesap Doğrulama</p>"
                 + "</div>"
                 + "<p>Merhaba,</p>"
@@ -61,7 +61,7 @@ public class EmailService {
                 + "<p>Bu kod güvenlik nedeniyle 15 dakika içinde geçerliliğini yitirecektir.</p>"
                 + "<p>Eğer bu talebi siz gerçekleştirmediyseniz, hesabınızın güvenliği için bu e-postayı dikkate almayınız.</p>"
                 + "<hr style='border:none;border-top:1px solid #333;margin:30px 0;'>"
-                + "<p style='color:#999;font-size:14px;text-align:center;'>&copy; BL Dizi. Tüm hakları saklıdır.</p>"
+                + "<p style='color:#999;font-size:14px;text-align:center;'>&copy; BLD. Tüm hakları saklıdır.</p>"
                 + "</div>";
     }
 }

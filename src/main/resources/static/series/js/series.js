@@ -182,7 +182,7 @@ function extractSlugFromUrl() {
 
 function renderHeroSection(series) {
     const title = series.name || series.title || 'İsimsiz Yapım';
-    document.title = `${title} - Tüm Bölümleri ve Oyuncuları - BL Dizi`;
+    document.title = `${title} - Tüm Bölümleri ve Oyuncuları - BLD`;
 
     // Breadcrumb
     const crumbType = document.getElementById('crumb-type');

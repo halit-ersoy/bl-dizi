@@ -51,9 +51,9 @@ async function loadContentDetails(id) {
 
         // Update document title with SEO keyword
         if (data.isUpcoming || data.type === 'upcoming') {
-            document.title = `${data.title} - Yakında BL Dizi'de!`;
+            document.title = `${data.title} - Yakında BLD'de!`;
         } else {
-            document.title = `${data.title} İzle - BL Dizi`;
+            document.title = `${data.title} İzle - BLD`;
         }
 
         // SEO: Update Meta Description and Canonical

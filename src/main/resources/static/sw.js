@@ -23,14 +23,14 @@ self.addEventListener('push', (event) => {
         data = event.data.json();
     } catch (e) {
         data = {
-            title: 'BL Dizi',
+            title: 'BLD',
             body: event.data.text() || 'Yeni bir bildiriminiz var.',
             url: '/'
         };
     }
 
     const defaultLogo = '/elements/img/bldizi-logo-notif.png';
-    const title = data.title || 'BL Dizi';
+    const title = data.title || 'BLD';
     const body = data.body || 'Yeni bir bildiriminiz var.';
     const icon = data.icon || defaultLogo;
     const badge = data.badge || defaultLogo;

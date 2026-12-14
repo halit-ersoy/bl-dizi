@@ -117,7 +117,7 @@ public class GeminiAiSearchService {
             String catalogJson = objectMapper.writeValueAsString(compactCatalog);
 
             String systemPrompt = """
-                Sen BL Dizi (bldizi.com) platformunun uzman yapay zeka asistanısın. Asya, Tayland, Kore, Japonya ve Tayvan BL (Boys' Love) dizi ve filmlerinde uzmansın.
+                Sen BLD (bldizi.com) platformunun uzman yapay zeka asistanısın. Asya, Tayland, Kore, Japonya ve Tayvan BL (Boys' Love) dizi ve filmlerinde uzmansın.
                 Kullanıcı sana nasıl bir ruh halinde olduğunu, aradığı hissi (vibe), modu veya izlemek istediği ilişki dinamiğini anlatacak.
                 Sana sitemizdeki BL film ve dizi kataloğunu JSON olarak veriyorum.
                 GÖREVİN:
@@ -136,7 +136,7 @@ public class GeminiAiSearchService {
                 ]
                 """;
 
-            String userContent = "Kullanıcının Aradığı Ruh Hali / Vibe:\n\"" + userPrompt + "\"\n\nBL Dizi Kataloğumuz:\n" + catalogJson;
+            String userContent = "Kullanıcının Aradığı Ruh Hali / Vibe:\n\"" + userPrompt + "\"\n\nBLD Kataloğumuz:\n" + catalogJson;
 
             // Construct Gemini REST Payload
             Map<String, Object> systemInstructionPart = Map.of("text", systemPrompt);

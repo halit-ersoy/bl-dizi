@@ -235,7 +235,7 @@
                 currentViewerCount = data.viewerCount;
             }
             updateViewerCountDisplay();
-            document.title = `${data.title || 'Canlı Sinema'} - StreamLive | BL Dizi`;
+            document.title = `${data.title || 'Canlı Sinema'} - StreamLive | BLD`;
 
             updateStreamUI();
             updateChatAccessUI();

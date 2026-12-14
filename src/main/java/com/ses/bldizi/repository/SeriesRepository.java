@@ -58,7 +58,7 @@ public class SeriesRepository {
             String country = rs.getString("Country");
             String slug = rs.getString("slug");
 
-            String mainCategory = category != null && category.contains(",") ? category.split(",")[0].trim() : (category != null ? category : "BL Dizi");
+            String mainCategory = category != null && category.contains(",") ? category.split(",")[0].trim() : (category != null ? category : "BLD");
             String videoUrl = (slug != null && !slug.isEmpty()) ? "/" + slug : "/" + seriesId;
 
             return VideoViewModel.builder()
@@ -93,7 +93,7 @@ public class SeriesRepository {
             String country = rs.getString("Country");
             String slug = rs.getString("slug");
 
-            String mainCategory = category != null && category.contains(",") ? category.split(",")[0].trim() : (category != null ? category : "BL Dizi");
+            String mainCategory = category != null && category.contains(",") ? category.split(",")[0].trim() : (category != null ? category : "BLD");
             String videoUrl = (slug != null && !slug.isEmpty()) ? "/" + slug : "/" + seriesId;
 
             return VideoViewModel.builder()
@@ -140,7 +140,7 @@ public class SeriesRepository {
             String country = rs.getString("Country");
             String slug = rs.getString("slug");
 
-            String mainCategory = category != null && category.contains(",") ? category.split(",")[0].trim() : (category != null ? category : "BL Dizi");
+            String mainCategory = category != null && category.contains(",") ? category.split(",")[0].trim() : (category != null ? category : "BLD");
             String videoUrl = (slug != null && !slug.isEmpty()) ? "/" + slug : "/" + seriesId;
 
             return VideoViewModel.builder()
@@ -233,7 +233,7 @@ public class SeriesRepository {
             int epCount = rs.getInt("episodeCount");
             int fStatus = rs.getInt("finalStatus");
 
-            String mainCategory = category != null && category.contains(",") ? category.split(",")[0].trim() : (category != null ? category : "BL Dizi");
+            String mainCategory = category != null && category.contains(",") ? category.split(",")[0].trim() : (category != null ? category : "BLD");
             String statusText = (fStatus == 1) ? "Tamamlandı" : "Devam Ediyor";
             String infoText = mainCategory + (epCount > 0 ? " • " + epCount + " Bölüm" : " • " + statusText);
             String videoUrl = (slug != null && !slug.isEmpty()) ? "/" + slug : "/" + seriesId;

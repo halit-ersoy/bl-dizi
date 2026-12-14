@@ -43,9 +43,9 @@ async function initCalendarPage() {
 function setupSiteBranding() {
     const isBlDizi = window.location.hostname.includes('bldizi') || window.location.port === '8082';
     if (isBlDizi) {
-        document.title = "Yayın Takvimi - BL Dizi";
+        document.title = "Yayın Takvimi - BLD";
         const logo = document.getElementById('site-logo');
-        if (logo) logo.textContent = "BL DİZİ";
+        if (logo) logo.textContent = "BLD";
         const loaderBrand = document.getElementById('loader-brand');
         if (loaderBrand) loaderBrand.textContent = "BL";
     }
@@ -260,7 +260,7 @@ function createShowCardHtml(show, isToday) {
     const platform = show.platform || (show.isBl ? 'bldizi' : 'whodatidols');
 
     const platformBadge = platform === 'bldizi' 
-        ? '<span class="badge-platform bldizi">BL DİZİ</span>' 
+        ? '<span class="badge-platform bldizi">BLD</span>' 
         : (platform === 'whodatidols' ? '<span class="badge-platform whodatidols">WDI</span>' : '');
 
     const hasSlug = Boolean(slug);

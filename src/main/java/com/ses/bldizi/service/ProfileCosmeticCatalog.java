@@ -48,7 +48,7 @@ public final class ProfileCosmeticCatalog {
             new CosmeticItem("title_beloved", "Topluluk Yıldızı", "Sevilen Üye rozeti gerekir", "#ff4081", List.of("beloved_member")),
             new CosmeticItem("title_mystery", "Sırlar Kaşifi", "Gizli Kapı veya Şifre Çözücü rozeti gerekir", "#b388ff", List.of("secret_door", "cipher_solver")),
             new CosmeticItem("title_collector", "Rozet Koleksiyoncusu", "Koleksiyoncu rozeti gerekir", "#ffb700", List.of("collector")),
-            new CosmeticItem("title_legend", "BL Dizi Efsanesi", "Efsane Katkıcı veya Kıdemli Üye rozeti gerekir", "#ffab00", List.of("legend_contributor", "veteran_member")),
+            new CosmeticItem("title_legend", "BLD Efsanesi", "Efsane Katkıcı veya Kıdemli Üye rozeti gerekir", "#ffab00", List.of("legend_contributor", "veteran_member")),
             new CosmeticItem("title_chosen", "Seçilmiş Üye", "Kurucunun Gözdesi veya Şans Yıldızı rozeti gerekir", "#ffd700", List.of("founders_favorite", "lucky_star")),
             new CosmeticItem("title_grandmaster", "Büyük Usta", "Mükemmel Koleksiyon veya Rozet Ustası gerekir", "#ffea00", List.of("perfect_collection", "badge_master"))
     );
