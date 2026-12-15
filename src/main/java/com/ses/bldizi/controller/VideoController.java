@@ -324,8 +324,12 @@ public class VideoController {
             // Check Upcoming by ID
             try {
                 List<Map<String, Object>> upcomings = jdbcTemplate.queryForList(
-                        "SELECT TOP 1 ID FROM Upcoming WHERE ID = ? AND (isBl = 1 OR Genre IN ('BL', 'GL'))", id);
+                        "SELECT TOP 1 ID, ReferenceId FROM Upcoming WHERE ID = ? AND (isBl = 1 OR Genre IN ('BL', 'GL'))", id);
                 if (!upcomings.isEmpty()) {
+                    Map<String, String> published = resolveUpcomingReference(upcomings.getFirst().get("ReferenceId"));
+                    if (published != null) {
+                        return ResponseEntity.ok(published);
+                    }
                     return ResponseEntity.ok(Map.of("id", id.toString(), "type", "upcoming"));
                 }
             } catch (Exception ignored) {
@@ -357,15 +361,42 @@ public class VideoController {
         // Check Upcoming by slug or name
         try {
             List<Map<String, Object>> upcomings = jdbcTemplate.queryForList(
-                    "SELECT TOP 1 ID FROM Upcoming WHERE (Slug = ? OR Name = ? OR LOWER(REPLACE(REPLACE(Name, ' ', '-'), '''', '')) = ?) AND (isBl = 1 OR Genre IN ('BL', 'GL'))",
+                    "SELECT TOP 1 ID, ReferenceId FROM Upcoming WHERE (Slug = ? OR Name = ? OR LOWER(REPLACE(REPLACE(Name, ' ', '-'), '''', '')) = ?) AND (isBl = 1 OR Genre IN ('BL', 'GL'))",
                     slug, slug, slug.toLowerCase());
             if (!upcomings.isEmpty()) {
+                Map<String, String> published = resolveUpcomingReference(upcomings.getFirst().get("ReferenceId"));
+                if (published != null) {
+                    return ResponseEntity.ok(published);
+                }
                 return ResponseEntity.ok(Map.of("id", upcomings.getFirst().get("ID").toString(), "type", "upcoming"));
             }
         } catch (Exception ignored) {
         }
 
         return ResponseEntity.notFound().build();
+    }
+
+    private Map<String, String> resolveUpcomingReference(Object refObj) {
+        if (refObj == null) return null;
+        try {
+            UUID refId = UUID.fromString(refObj.toString());
+            Map<String, Object> ep = seriesRepository.findEpisodeDetails(refId);
+            if (ep != null) {
+                return Map.of("id", ep.get("ID").toString(), "type", "episode");
+            }
+            Map<String, Object> s = seriesRepository.findSeriesDetails(refId);
+            if (s != null) {
+                UUID firstEpId = seriesRepository.findFirstEpisodeIdBySeriesId(refId);
+                if (firstEpId != null) {
+                    return Map.of("id", firstEpId.toString(), "type", "episode");
+                }
+            }
+            Map<String, Object> m = movieRepository.findMovieDetails(refId);
+            if (m != null) {
+                return Map.of("id", m.get("ID").toString(), "type", "movie");
+            }
+        } catch (Exception ignored) {}
+        return null;
     }
 
     @PostMapping("/increment-view")

@@ -1,5 +1,5 @@
 import { initVideoControls } from './videoControls.js';
-import { initListModal } from './listModal.js';
+import { initListModal } from './listModal.js?v=2';
 import { initCommentsSection } from './comments.js?v=3';
 import { initContentDetails } from './contentDetails.js?v=3';
 import { initEpisodeSelection } from './episodeSelection.js?v=3';

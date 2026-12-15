@@ -31,7 +31,7 @@
 @import url('responsive.css');
 
 /* 9) Wishlist styles */
-@import url('wishlist.css');
+@import url('wishlist.css?v=2');
 
 /* 10) Episode selection */
 @import url('episode-selection.css');

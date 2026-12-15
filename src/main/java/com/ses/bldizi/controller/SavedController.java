@@ -167,29 +167,43 @@ public class SavedController {
                     SELECT
                         L.Name as ListName,
                         L.ID as ListID,
-                        I.VideoID,
-                        COALESCE(M.name, S.name) as VideoName,
-                        COALESCE(M.ReleaseYear, YEAR(S.uploadDate)) as Year,
                         CASE
-                            WHEN I.VideoType = 'movie' THEN (
+                            WHEN COALESCE(M.ID, S.ID, UM.ID, US.ID, U.ID) IS NOT NULL
+                                THEN COALESCE(M.ID, S.ID, UM.ID, US.ID, I.VideoID)
+                            ELSE NULL
+                        END as VideoID,
+                        COALESCE(M.name, S.name, UM.name, US.name, U.Name) as VideoName,
+                        COALESCE(M.ReleaseYear, YEAR(S.uploadDate), UM.ReleaseYear, YEAR(US.uploadDate), U.ReleaseYear, YEAR(U.[Datetime])) as Year,
+                        CASE
+                            WHEN I.VideoType = 'movie' OR UM.ID IS NOT NULL THEN (
                                 SELECT STRING_AGG(C.Name, ', ')
                                 FROM Categories C
                                 JOIN MovieCategories MC ON MC.CategoryID = C.ID
-                                WHERE MC.MovieID = M.ID
+                                WHERE MC.MovieID = COALESCE(M.ID, UM.ID)
                             )
-                            WHEN I.VideoType = 'series' THEN (
+                            WHEN I.VideoType = 'series' OR US.ID IS NOT NULL THEN (
                                 SELECT STRING_AGG(C.Name, ', ')
                                 FROM Categories C
                                 JOIN SeriesCategories SC ON SC.CategoryID = C.ID
-                                WHERE SC.SeriesID = S.ID
+                                WHERE SC.SeriesID = COALESCE(S.ID, US.ID)
                             )
+                            WHEN I.VideoType = 'upcoming' AND U.ID IS NOT NULL THEN
+                                COALESCE(NULLIF(U.Categories, ''), CASE WHEN LOWER(COALESCE(U.Type, '')) = 'movie' THEN 'Yakında • Film' ELSE 'Yakında • Dizi' END)
                         END as Category,
-                        COALESCE(M.slug, S.slug) as slug,
-                        I.VideoType as Type
+                        COALESCE(M.slug, S.slug, UM.slug, US.slug, NULLIF(U.Slug, ''), CAST(U.ID AS NVARCHAR(36))) as slug,
+                        CASE
+                            WHEN UM.ID IS NOT NULL THEN 'movie'
+                            WHEN US.ID IS NOT NULL THEN 'series'
+                            ELSE I.VideoType
+                        END as Type
                     FROM BLDizi_UserLists L
                     LEFT JOIN BLDizi_UserListItems I ON I.ListID = L.ID
                     LEFT JOIN Movie M ON I.VideoID = M.ID AND I.VideoType = 'movie'
                     LEFT JOIN Series S ON I.VideoID = S.ID AND I.VideoType = 'series'
+                    LEFT JOIN Upcoming U ON I.VideoID = U.ID AND I.VideoType = 'upcoming'
+                    LEFT JOIN Movie UM ON U.ReferenceId = UM.ID
+                    LEFT JOIN Episode UE ON U.ReferenceId = UE.ID
+                    LEFT JOIN Series US ON COALESCE(UE.SeriesID, U.ReferenceId) = US.ID
                     WHERE L.UserID = ?
                     ORDER BY L.Name
                     """;
@@ -266,34 +280,12 @@ public class SavedController {
             Object listIdObj = listRows.getFirst().get("ID");
             UUID listId = UUID.fromString(listIdObj.toString());
 
-            String videoType;
-            UUID targetId = videoId;
-
-            Integer existMovie = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM Movie WHERE ID = ?", Integer.class,
-                    videoId.toString());
-
-            if (existMovie != null && existMovie > 0) {
-                videoType = "movie";
-            } else {
-                Integer existSeries = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM Series WHERE ID = ?",
-                        Integer.class, videoId.toString());
-                if (existSeries != null && existSeries > 0) {
-                    videoType = "series";
-                } else {
-                    try {
-                        String seriesIdStr = jdbcTemplate.queryForObject("SELECT SeriesID FROM Episode WHERE ID = ?",
-                                String.class, videoId.toString());
-                        if (seriesIdStr != null) {
-                            targetId = UUID.fromString(seriesIdStr);
-                            videoType = "series";
-                        } else {
-                            return ResponseEntity.ok(Map.of("Result", 0, "Message", "Video not found"));
-                        }
-                    } catch (Exception e) {
-                        return ResponseEntity.ok(Map.of("Result", 0, "Message", "Video not found"));
-                    }
-                }
+            ListTarget resolved = resolveListTarget(videoId);
+            if (resolved == null) {
+                return ResponseEntity.ok(Map.of("Result", 0, "Message", "Video not found"));
             }
+            UUID targetId = resolved.targetId();
+            String videoType = resolved.videoType();
 
             Integer already = jdbcTemplate.queryForObject(
                     "SELECT COUNT(*) FROM BLDizi_UserListItems WHERE ListID = ? AND VideoID = ?",
@@ -338,31 +330,63 @@ public class SavedController {
             } catch (Exception e) {
                 return ResponseEntity.ok(Map.of("Result", 0, "Message", "Geçersiz Video ID."));
             }
-            UUID targetId = videoId;
-
-            Integer existDirect = jdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM (SELECT ID FROM Movie UNION SELECT ID FROM Series) AS Combined WHERE ID = ?",
-                    Integer.class, videoId.toString());
-
-            if (existDirect != null && existDirect == 0) {
-                try {
-                    String seriesIdStr = jdbcTemplate.queryForObject("SELECT SeriesID FROM Episode WHERE ID = ?",
-                            String.class, videoId.toString());
-                    if (seriesIdStr != null) {
-                        targetId = UUID.fromString(seriesIdStr);
-                    }
-                } catch (Exception ignored) {}
-            }
+            ListTarget resolved = resolveListTarget(videoId);
+            UUID targetId = resolved != null ? resolved.targetId() : videoId;
 
             jdbcTemplate.update("""
                     DELETE FROM BLDizi_UserListItems
-                    WHERE VideoID = ? AND ListID IN (SELECT ID FROM BLDizi_UserLists WHERE UserID = ?)
-                    """, targetId.toString(), userId.toString());
+                    WHERE (VideoID = ? OR VideoID = ?)
+                      AND ListID IN (SELECT ID FROM BLDizi_UserLists WHERE UserID = ?)
+                    """, videoId.toString(), targetId.toString(), userId.toString());
 
             return ResponseEntity.ok(Map.of("Result", 1, "Message", "Removed from lists"));
         } catch (Exception e) {
             return ResponseEntity.status(500).body(Map.of("Result", 0, "Message", "Error: " + e.getMessage()));
         }
+    }
+
+    private record ListTarget(UUID targetId, String videoType) {}
+
+    private ListTarget resolveListTarget(UUID videoId) {
+        Integer existMovie = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM Movie WHERE ID = ?", Integer.class, videoId.toString());
+        if (existMovie != null && existMovie > 0) {
+            return new ListTarget(videoId, "movie");
+        }
+
+        Integer existSeries = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM Series WHERE ID = ?", Integer.class, videoId.toString());
+        if (existSeries != null && existSeries > 0) {
+            return new ListTarget(videoId, "series");
+        }
+
+        try {
+            String seriesIdStr = jdbcTemplate.queryForObject(
+                    "SELECT SeriesID FROM Episode WHERE ID = ?", String.class, videoId.toString());
+            if (seriesIdStr != null) {
+                return new ListTarget(UUID.fromString(seriesIdStr), "series");
+            }
+        } catch (Exception ignored) {}
+
+        try {
+            List<Map<String, Object>> upcomings = jdbcTemplate.queryForList(
+                    "SELECT TOP 1 ID, ReferenceId FROM Upcoming WHERE ID = ?", videoId.toString());
+            if (!upcomings.isEmpty()) {
+                Object refObj = upcomings.getFirst().get("ReferenceId");
+                if (refObj != null) {
+                    UUID refId = UUID.fromString(refObj.toString());
+                    if (!refId.equals(videoId)) {
+                        ListTarget resolved = resolveListTarget(refId);
+                        if (resolved != null) {
+                            return resolved;
+                        }
+                    }
+                }
+                return new ListTarget(videoId, "upcoming");
+            }
+        } catch (Exception ignored) {}
+
+        return null;
     }
 
     @PostMapping("/delete-list")

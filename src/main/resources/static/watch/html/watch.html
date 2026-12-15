@@ -36,7 +36,7 @@
         rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-    <link rel="stylesheet" href="/watch/css/watch.css?v=4">
+    <link rel="stylesheet" href="/watch/css/watch.css?v=5">
     <link rel="stylesheet" href="/watch/css/responsive.css">
     <link rel="stylesheet" href="/elements/premium-modals.css">
     <script src="https://cdn.jsdelivr.net/npm/hls.js@latest" defer></script>
@@ -421,27 +421,38 @@
             </div>
 
             <!-- Add to List Modal -->
-            <div id="addToListModal" class="modal">
-                <div class="modal-content">
-                    <div class="modal-header">
-                        <h3>İstek Listenize Ekleyin</h3>
-                        <span class="close-modal">&times;</span>
+            <div id="addToListModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="addToListModalTitle">
+                <div class="modal-content wlm-modal">
+                    <div class="modal-header wlm-header">
+                        <div class="wlm-title-wrap">
+                            <span class="wlm-icon-badge" aria-hidden="true"><i class="fas fa-bookmark"></i></span>
+                            <div class="wlm-title-texts">
+                                <h3 id="addToListModalTitle">İstek Listenize Ekleyin</h3>
+                                <p class="wlm-subtitle">İçeriği kaydetmek veya çıkarmak için bir liste seçin.</p>
+                            </div>
+                        </div>
+                        <button type="button" class="close-modal wlm-close" aria-label="Kapat">
+                            <i class="fas fa-times"></i>
+                        </button>
                     </div>
-                    <div class="modal-body">
-                        <div class="lists-container">
-                            <h4>Mevcut Listeleriniz</h4>
+                    <div class="modal-body wlm-body">
+                        <div class="lists-container wlm-lists-section">
+                            <div class="wlm-section-head">
+                                <h4>Mevcut Listeleriniz</h4>
+                                <span id="userListsCount" class="wlm-list-count">0 liste</span>
+                            </div>
                             <div id="userLists" class="user-lists">
-                                <!-- Lists will be populated here -->
                                 <div class="loading-spinner">
                                     <i class="fas fa-spinner fa-spin"></i> Listeler yükleniyor...
                                 </div>
                             </div>
                         </div>
-                        <div class="new-list-form">
+                        <div class="wlm-divider"></div>
+                        <div class="new-list-form wlm-create-section">
                             <h4>Yeni Liste Oluştur</h4>
-                            <div class="input-group">
-                                <input type="text" id="newListName" placeholder="Liste adı girin..." maxlength="100">
-                                <button id="createListBtn" class="btn-create-list">
+                            <div class="input-group wlm-input-group">
+                                <input type="text" id="newListName" placeholder="Liste adı girin..." maxlength="100" autocomplete="off">
+                                <button type="button" id="createListBtn" class="btn-create-list">
                                     <i class="fas fa-plus"></i> Oluştur
                                 </button>
                             </div>

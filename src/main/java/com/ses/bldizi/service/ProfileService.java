@@ -370,16 +370,28 @@ public class ProfileService {
                         L.ID AS ListID,
                         L.Name AS ListName,
                         L.CreatedAt AS CreatedAt,
-                        I.VideoID,
-                        I.VideoType,
+                        CASE
+                            WHEN COALESCE(M.ID, S.ID, UM.ID, US.ID, U.ID) IS NOT NULL
+                                THEN COALESCE(M.ID, S.ID, UM.ID, US.ID, I.VideoID)
+                            ELSE NULL
+                        END AS VideoID,
+                        CASE
+                            WHEN UM.ID IS NOT NULL THEN 'movie'
+                            WHEN US.ID IS NOT NULL THEN 'series'
+                            ELSE I.VideoType
+                        END AS VideoType,
                         I.AddedAt,
-                        COALESCE(M.name, S.name) AS VideoName,
-                        M.ReleaseYear AS Year,
-                        COALESCE(M.slug, S.slug) AS Slug
+                        COALESCE(M.name, S.name, UM.name, US.name, U.Name) AS VideoName,
+                        COALESCE(M.ReleaseYear, YEAR(S.uploadDate), UM.ReleaseYear, YEAR(US.uploadDate), U.ReleaseYear, YEAR(U.[Datetime])) AS Year,
+                        COALESCE(M.slug, S.slug, UM.slug, US.slug, NULLIF(U.Slug, ''), CAST(U.ID AS NVARCHAR(36))) AS Slug
                     FROM BLDizi_UserLists L
                     LEFT JOIN BLDizi_UserListItems I ON I.ListID = L.ID
                     LEFT JOIN Movie M ON I.VideoID = M.ID AND I.VideoType = 'movie'
                     LEFT JOIN Series S ON I.VideoID = S.ID AND I.VideoType = 'series'
+                    LEFT JOIN Upcoming U ON I.VideoID = U.ID AND I.VideoType = 'upcoming'
+                    LEFT JOIN Movie UM ON U.ReferenceId = UM.ID
+                    LEFT JOIN Episode UE ON U.ReferenceId = UE.ID
+                    LEFT JOIN Series US ON COALESCE(UE.SeriesID, U.ReferenceId) = US.ID
                     WHERE L.UserID = ?
                     ORDER BY L.CreatedAt DESC, L.Name ASC, I.AddedAt DESC
                     """;
@@ -684,13 +696,14 @@ public class ProfileService {
 
             try {
                 String countryListsSql = """
-                        SELECT COALESCE(M.Country, S.Country) AS country, COUNT(*) AS cnt
+                        SELECT COALESCE(M.Country, S.Country, U.Country) AS country, COUNT(*) AS cnt
                         FROM BLDizi_UserListItems I
                         JOIN BLDizi_UserLists L ON I.ListID = L.ID
                         LEFT JOIN Movie M ON I.VideoType = 'movie' AND M.ID = I.VideoID
                         LEFT JOIN Series S ON I.VideoType = 'series' AND S.ID = I.VideoID
-                        WHERE L.UserID = ? AND COALESCE(M.Country, S.Country) IS NOT NULL AND COALESCE(M.Country, S.Country) != ''
-                        GROUP BY COALESCE(M.Country, S.Country)
+                        LEFT JOIN Upcoming U ON I.VideoType = 'upcoming' AND U.ID = I.VideoID
+                        WHERE L.UserID = ? AND COALESCE(M.Country, S.Country, U.Country) IS NOT NULL AND COALESCE(M.Country, S.Country, U.Country) != ''
+                        GROUP BY COALESCE(M.Country, S.Country, U.Country)
                         """;
                 for (Map<String, Object> r : jdbcTemplate.queryForList(countryListsSql, userId.toString())) {
                     String code = (String) r.get("country");

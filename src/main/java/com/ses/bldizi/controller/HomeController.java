@@ -146,10 +146,16 @@ public class HomeController {
 
         if (!isValid && jdbcTemplate != null) {
             try {
-                Integer count = jdbcTemplate.queryForObject(
-                        "SELECT COUNT(*) FROM Upcoming WHERE (Slug = ? OR Name = ? OR LOWER(REPLACE(REPLACE(Name, ' ', '-'), '''', '')) = ? OR TRY_CAST(ID AS NVARCHAR(50)) = ?) AND (isBl = 1 OR Genre IN ('BL', 'GL'))",
-                        Integer.class, slug, slug, slug.toLowerCase(), slug);
-                if (count != null && count > 0) {
+                var upcomings = jdbcTemplate.queryForList(
+                        "SELECT TOP 1 ID, ReferenceId FROM Upcoming WHERE (Slug = ? OR Name = ? OR LOWER(REPLACE(REPLACE(Name, ' ', '-'), '''', '')) = ? OR TRY_CAST(ID AS NVARCHAR(50)) = ?) AND (isBl = 1 OR Genre IN ('BL', 'GL'))",
+                        slug, slug, slug.toLowerCase(), slug);
+                if (!upcomings.isEmpty()) {
+                    String publishedSlug = resolvePublishedSlugFromUpcomingRef(upcomings.getFirst().get("ReferenceId"));
+                    if (publishedSlug != null && !publishedSlug.isBlank() && !publishedSlug.equalsIgnoreCase(slug)) {
+                        return ResponseEntity.status(HttpStatus.FOUND)
+                                .header(HttpHeaders.LOCATION, "/" + publishedSlug)
+                                .build();
+                    }
                     isValid = true;
                 }
             } catch (Exception ignored) {
@@ -167,6 +173,31 @@ public class HomeController {
         }
 
         return renderHtml("static/watch/html/watch.html");
+    }
+
+    private String resolvePublishedSlugFromUpcomingRef(Object refObj) {
+        if (refObj == null) return null;
+        try {
+            UUID refId = UUID.fromString(refObj.toString());
+            var m = jdbcTemplate.queryForList(
+                    "SELECT TOP 1 slug FROM Movie WHERE ID = ? AND (IsHidden = 0 OR IsHidden IS NULL)", refId);
+            if (!m.isEmpty() && m.getFirst().get("slug") != null) return m.getFirst().get("slug").toString();
+
+            var s = jdbcTemplate.queryForList(
+                    "SELECT TOP 1 slug FROM Series WHERE ID = ? AND (IsHidden = 0 OR IsHidden IS NULL)", refId);
+            if (!s.isEmpty() && s.getFirst().get("slug") != null) return s.getFirst().get("slug").toString();
+
+            var ep = jdbcTemplate.queryForList(
+                    "SELECT TOP 1 s.slug AS seriesSlug, e.slug AS epSlug FROM Episode e LEFT JOIN Series s ON e.SeriesID = s.ID WHERE e.ID = ? AND (e.IsHidden = 0 OR e.IsHidden IS NULL)",
+                    refId);
+            if (!ep.isEmpty()) {
+                Object ss = ep.getFirst().get("seriesSlug");
+                if (ss != null && !ss.toString().isBlank()) return ss.toString();
+                Object es = ep.getFirst().get("epSlug");
+                if (es != null && !es.toString().isBlank()) return es.toString();
+            }
+        } catch (Exception ignored) {}
+        return null;
     }
 
     private ResponseEntity<Resource> renderHtml(String classpathLocation) {

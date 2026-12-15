@@ -126,6 +126,9 @@ async function removeVideoDirectly() {
 function openModal() {
     modal = document.getElementById('addToListModal');
     if (!modal) return;
+    selectedName = null;
+    modal.querySelector('.list-actions')?.remove();
+    modal.querySelectorAll('.success-message, .error-message').forEach(x => x.remove());
     modal.style.display = 'flex';
     setTimeout(() => modal.classList.add('show'), 10);
     setupModalClose();
@@ -181,11 +184,13 @@ async function loadUserLists() {
 }
 
 function renderUserLists(listData, container) {
+    const countBadge = modal?.querySelector('#userListsCount');
     container.innerHTML = '';
     if (!listData.length) {
+        if (countBadge) countBadge.textContent = '0 liste';
         container.innerHTML = `
       <div class="empty-list-message">
-        Henüz liste yok. Oluşturun.
+        Henüz listeniz yok. Aşağıdan yeni bir liste oluşturabilirsiniz.
       </div>`;
         return;
     }
@@ -195,22 +200,34 @@ function renderUserLists(listData, container) {
         if (!acc[name]) acc[name] = { name, videos: [], has: false };
         if (item.VideoID) {
             acc[name].videos.push(item);
-            if (String(item.VideoID) === String(currentVideoId))
+            if (String(item.VideoID).trim().toLowerCase() === String(currentVideoId).trim().toLowerCase())
                 acc[name].has = true;
         }
         return acc;
     }, {});
 
-    Object.values(groups).forEach(g => {
+    const groupList = Object.values(groups);
+    if (countBadge) countBadge.textContent = `${groupList.length} liste`;
+
+    groupList.forEach(g => {
         const el = document.createElement('div');
-        el.className = `list-item${g.has ? ' has-video' : ''}` || '';
+        const isSelected = selectedName && selectedName === g.name;
+        el.className = `list-item${g.has ? ' has-video' : ''}${isSelected ? ' selected' : ''}`;
         el.innerHTML = `
-      <h5>${g.name}</h5>
-      <p>${g.videos.length} video</p>
+      <div class="wlm-item-top">
+        <span class="wlm-radio-dot" aria-hidden="true"><i class="fas fa-check"></i></span>
+        <div class="wlm-item-meta">
+          <h5>${escapeHtml(g.name)}</h5>
+          <p>${g.videos.length} yapım</p>
+        </div>
+      </div>
       ${g.has ? '<span class="in-list-badge"><i class="fas fa-check"></i> Listede</span>' : ''}
     `;
         el.onclick = () => selectList(el, g.name, g.has);
         container.appendChild(el);
+        if (isSelected) {
+            showListActions(g.has);
+        }
     });
 }
 
@@ -227,10 +244,10 @@ function showListActions(isInList) {
         actions = document.createElement('div');
         actions.className = 'list-actions';
         actions.innerHTML = `
-      <button class="btn-cancel">İptal</button>
-      <button class="btn-save">
+      <button type="button" class="btn-cancel">İptal</button>
+      <button type="button" class="btn-save${isInList ? ' is-remove' : ''}">
         <i class="fas fa-${isInList ? 'times' : 'plus'}"></i>
-        ${isInList ? 'Çıkar' : 'Ekle'}
+        ${isInList ? 'Listeden Çıkar' : 'Listeye Ekle'}
       </button>
     `;
         modal.querySelector('.modal-body').appendChild(actions);
@@ -238,7 +255,9 @@ function showListActions(isInList) {
         actions.querySelector('.btn-save').onclick = isInList ? removeFromList : addToList;
     } else {
         const btn = actions.querySelector('.btn-save');
-        btn.innerHTML = `<i class="fas fa-${isInList ? 'times' : 'plus'}"></i> ${isInList ? 'Çıkar' : 'Ekle'}`;
+        btn.className = `btn-save${isInList ? ' is-remove' : ''}`;
+        btn.innerHTML = `<i class="fas fa-${isInList ? 'times' : 'plus'}"></i> ${isInList ? 'Listeden Çıkar' : 'Listeye Ekle'}`;
+        btn.onclick = isInList ? removeFromList : addToList;
     }
 }
 
@@ -307,9 +326,12 @@ function showMessage(type, text) {
 function setupCreateList() {
     const btn = modal.querySelector('#createListBtn');
     const input = modal.querySelector('#newListName');
-    btn?.addEventListener('click', async () => {
+    if (!btn || !input) return;
+
+    const createHandler = async () => {
         const name = input.value.trim();
-        if (!name) return showMessage('error', 'Ad boş olamaz.');
+        if (!name) return showMessage('error', 'Liste adı boş olamaz.');
+        btn.disabled = true;
         try {
             const res = await fetch(`/api/saved/create?title=${encodeURIComponent(name)}`, {
                 method: 'POST', credentials: 'include'
@@ -317,13 +339,31 @@ function setupCreateList() {
             const d = await res.json();
             if (d.Result === 1) {
                 input.value = '';
-                loadUserLists();
-                showMessage('success', 'Liste oluşturuldu. Şimdi ekleyebilirsiniz.');
+                selectedName = name;
+                await loadUserLists();
+                showMessage('success', 'Liste oluşturuldu ve seçildi.');
             } else {
-                showMessage('error', d.Message);
+                showMessage('error', d.Message || 'Liste oluşturulamadı.');
             }
         } catch {
             showMessage('error', 'Oluştururken hata oluştu.');
+        } finally {
+            btn.disabled = false;
         }
-    });
+    };
+
+    btn.onclick = createHandler;
+    input.onkeydown = (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            createHandler();
+        }
+    };
+}
+
+function escapeHtml(str) {
+    if (!str) return '';
+    const d = document.createElement('div');
+    d.textContent = str;
+    return d.innerHTML;
 }
