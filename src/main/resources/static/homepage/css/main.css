@@ -10,7 +10,7 @@
 @import url('../../elements/ai-search.css?v=5');
 
 /* 3) Hero */
-@import url('hero.css');
+@import url('hero.css?v=2');
 
 /* 4) Weekly Best */
 @import url('weekly-best.css');
