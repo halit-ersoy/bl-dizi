@@ -177,6 +177,22 @@ window.WebPushManager = (function () {
             const convertedKey = urlBase64ToUint8Array(publicKey);
 
             let subscription = await reg.pushManager.getSubscription();
+            if (subscription && subscription.options && subscription.options.applicationServerKey) {
+                const existingBytes = new Uint8Array(subscription.options.applicationServerKey);
+                let mismatch = existingBytes.length !== convertedKey.length;
+                if (!mismatch) {
+                    for (let i = 0; i < existingBytes.length; i++) {
+                        if (existingBytes[i] !== convertedKey[i]) {
+                            mismatch = true;
+                            break;
+                        }
+                    }
+                }
+                if (mismatch) {
+                    await subscription.unsubscribe().catch(() => {});
+                    subscription = null;
+                }
+            }
             if (!subscription) {
                 subscription = await reg.pushManager.subscribe({
                     userVisibleOnly: true,
@@ -216,6 +232,7 @@ window.WebPushManager = (function () {
 
             const res = await fetch('/api/push/subscribe', {
                 method: 'POST',
+                credentials: 'include',
                 headers: {
                     'Content-Type': 'application/json'
                 },
@@ -297,43 +314,12 @@ window.WebPushManager = (function () {
         if (!isSupported() || Notification.permission !== 'granted') {
             return;
         }
+        const pref = localStorage.getItem('wdiNotificationsEnabled') ?? localStorage.getItem('bldiziNotificationsEnabled');
+        if (pref === 'false') {
+            return;
+        }
         try {
-            const sub = await getExistingSubscription();
-            if (sub) {
-                const subJson = sub.toJSON();
-                let p256dh = subJson.keys ? subJson.keys.p256dh : null;
-                let auth = subJson.keys ? subJson.keys.auth : null;
-
-                if (!p256dh && sub.getKey) {
-                    const rawKey = sub.getKey('p256dh');
-                    if (rawKey) {
-                        p256dh = btoa(String.fromCharCode.apply(null, new Uint8Array(rawKey)))
-                            .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-                    }
-                }
-                if (!auth && sub.getKey) {
-                    const rawAuth = sub.getKey('auth');
-                    if (rawAuth) {
-                        auth = btoa(String.fromCharCode.apply(null, new Uint8Array(rawAuth)))
-                            .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-                    }
-                }
-
-                await fetch('/api/push/subscribe', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        endpoint: subJson.endpoint || sub.endpoint,
-                        keys: {
-                            p256dh: p256dh,
-                            auth: auth
-                        },
-                        p256dh: p256dh,
-                        auth: auth,
-                        userAgent: navigator.userAgent
-                    })
-                });
-            }
+            await subscribe();
         } catch (e) {
             // Silently ignore sync failures
         }

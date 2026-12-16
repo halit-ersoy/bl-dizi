@@ -44,6 +44,31 @@ export function initNotifications() {
         // Prevent closing when clicking inside the dropdown
         if (e.target.closest('.notifications-dropdown')) return;
 
+        // Offer one-time Web Push opt-in on user gesture when logged in and permission is still default
+        if ('Notification' in window && Notification.permission === 'default'
+                && localStorage.getItem('wdiUserNickname')
+                && localStorage.getItem('wdiNotificationsEnabled') !== 'false'
+                && localStorage.getItem('bldiziNotificationsEnabled') !== 'false'
+                && !localStorage.getItem('wdiPushBellPrompted')) {
+            localStorage.setItem('wdiPushBellPrompted', '1');
+            const triggerSub = () => window.WebPushManager?.subscribe?.()
+                .then((res) => {
+                    if (res && res.success) {
+                        localStorage.setItem('wdiNotificationsEnabled', 'true');
+                        localStorage.setItem('bldiziNotificationsEnabled', 'true');
+                    }
+                })
+                .catch(() => {});
+            if (window.WebPushManager) {
+                triggerSub();
+            } else {
+                const s = document.createElement('script');
+                s.src = '/elements/webPushManager.js?v=20261216-4';
+                s.onload = triggerSub;
+                document.head.appendChild(s);
+            }
+        }
+
         const isOpening = !notificationsBtn.classList.contains('active');
         if (isOpening) {
             markAllLoadedAsViewed(currentNotifications);

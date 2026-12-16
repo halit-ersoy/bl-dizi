@@ -63,21 +63,23 @@ public class WebSocketChatController {
                 return; // User is blocked
             }
 
+            String canonicalReceiver = receiver.get().getNickname();
+
             // Save to database and retrieve the freshly created Message directly with exact ID and timestamp
             Message savedMessage = messageRepository.sendMessage(senderId, receiver.get().getId(), content);
             savedMessage.setSenderNickname(senderNickname);
-            savedMessage.setReceiverNickname(receiverNickname);
+            savedMessage.setReceiverNickname(canonicalReceiver);
             savedMessage.setSenderRole(sessionAttributes.get("role") != null ? sessionAttributes.get("role").toString() : null);
             savedMessage.setReceiverRole(receiver.get().getRole());
             savedMessage.setSenderVerified(Boolean.TRUE.equals(sessionAttributes.get("isVerified")));
             savedMessage.setReceiverVerified(receiver.get().isVerified());
 
             // Publish message to both receiver and sender topics directly
-            messagingTemplate.convertAndSend("/topic/messages/" + receiverNickname, savedMessage);
-                        messagingTemplate.convertAndSend("/topic/messages/" + senderNickname, savedMessage);
+            messagingTemplate.convertAndSend("/topic/messages/" + canonicalReceiver, savedMessage);
+            messagingTemplate.convertAndSend("/topic/messages/" + senderNickname, savedMessage);
 
             // Send background Web Push notification if receiver is offline or has site closed
-            webPushService.sendPushAsync(receiverNickname, senderNickname, content,
+            webPushService.sendPushAsync(canonicalReceiver, senderNickname, content,
                     "/messages?user=" + senderNickname, "msg_" + senderNickname);
         } catch (Exception e) {
             logger.error("Error processing WebSocket send message: {}", e.getMessage(), e);
@@ -110,7 +112,8 @@ public class WebSocketChatController {
                         "type", "READ_EVENT",
                         "readBy", myNickname
                 );
-                messagingTemplate.convertAndSend("/topic/messages/" + otherNickname, readEventPayload);
+                String canonicalOther = otherUser.get().getNickname();
+                messagingTemplate.convertAndSend("/topic/messages/" + canonicalOther, readEventPayload);
             }
         } catch (Exception e) {
             logger.error("Error processing WebSocket read status: {}", e.getMessage(), e);

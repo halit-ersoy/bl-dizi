@@ -14,6 +14,7 @@ import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Collections;
@@ -29,6 +30,9 @@ public class MessageController {
     private final PersonRepository personRepository;
     private final WebPushService webPushService;
     private final BadgeService badgeService;
+
+    @Autowired(required = false)
+    private SimpMessagingTemplate messagingTemplate;
 
     @Autowired
     public MessageController(MessageRepository messageRepository, PersonRepository personRepository,
@@ -123,11 +127,32 @@ public class MessageController {
                                 "Bu kullanıcı ile mesajlaşamazsınız (Engelleme mevcut)."));
             }
 
-                        messageRepository.sendMessage(senderId, receiver.get().getId(), content);
+            String canonicalReceiver = receiver.get().getNickname();
+            Message savedMessage = messageRepository.sendMessage(senderId, receiver.get().getId(), content);
+            if (savedMessage != null) {
+                savedMessage.setSenderNickname(senderNickname);
+                savedMessage.setReceiverNickname(canonicalReceiver);
+                savedMessage.setSenderRole(senderInfo.get("role") != null ? senderInfo.get("role").toString() : null);
+                savedMessage.setReceiverRole(receiver.get().getRole());
+                Object svObj = senderInfo.get("isVerified");
+                savedMessage.setSenderVerified(Boolean.TRUE.equals(svObj) || (svObj instanceof Number n && n.intValue() == 1));
+                savedMessage.setReceiverVerified(receiver.get().isVerified());
+
+                if (messagingTemplate != null) {
+                    if (canonicalReceiver != null && !canonicalReceiver.isBlank()) {
+                        messagingTemplate.convertAndSend("/topic/messages/" + canonicalReceiver, savedMessage);
+                    }
+                    if (!senderNickname.isBlank()) {
+                        messagingTemplate.convertAndSend("/topic/messages/" + senderNickname, savedMessage);
+                    }
+                }
+            }
 
             // Send background Web Push
-            webPushService.sendPushAsync(receiverNickname, senderNickname, content,
-                    "/messages?user=" + senderNickname, "msg_" + senderNickname);
+            if (canonicalReceiver != null && !canonicalReceiver.isBlank()) {
+                webPushService.sendPushAsync(canonicalReceiver, senderNickname, content,
+                        "/messages?user=" + senderNickname, "msg_" + senderNickname);
+            }
 
             List<Map<String, Object>> newlyUnlocked = Collections.emptyList();
             try {
