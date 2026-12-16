@@ -4,7 +4,7 @@ import {
     showBrowserNotification,
     registerServiceWorker,
     subscribeToWebPush
-} from '../../elements/browserNotification.js';
+} from '../../elements/browserNotification.js?v=20261216';
 
 let audioContext = null;
 
@@ -34,7 +34,7 @@ export function initMessagingManager() {
 
     // Auto-sync Web Push subscription if notifications are allowed
     if ('Notification' in window && Notification.permission === 'granted') {
-        const pref = localStorage.getItem('bldiziNotificationsEnabled');
+        const pref = localStorage.getItem('wdiNotificationsEnabled') ?? localStorage.getItem('bldiziNotificationsEnabled');
         if (pref !== 'false') {
             subscribeToWebPush();
         }
@@ -69,7 +69,7 @@ export function updateMessageBadge(isInitialLoad = false) {
             return res.json();
         })
         .then(conversations => {
-            const myNickname = localStorage.getItem('bldiziUserNickname');
+            const myNickname = localStorage.getItem('wdiUserNickname') || localStorage.getItem('bldiziUserNickname');
             const unreadConversations = conversations.filter(c => !c.read && c.receiverNickname === myNickname);
             const currentUnreadCount = unreadConversations.length;
 
@@ -212,7 +212,7 @@ let socket = null;
 let reconnectTimeout = null;
 
 function connectWebSocket() {
-    const nickname = localStorage.getItem('bldiziUserNickname');
+    const nickname = localStorage.getItem('wdiUserNickname') || localStorage.getItem('bldiziUserNickname');
     if (!nickname) return;
 
     if (stompClient && stompClient.connected) return;
@@ -295,15 +295,16 @@ function connectWebSocket() {
                     }
 
                     // Refresh dropdown UI if initialized
-                    if (typeof window.bldiziRefreshNotifications === 'function') {
-                        window.bldiziRefreshNotifications();
+                    const refreshFn = window.bldiziRefreshNotifications || window.wdiRefreshNotifications;
+                    if (typeof refreshFn === 'function') {
+                        refreshFn();
                     }
 
                     // Native browser notification for comment reply
                     showBrowserNotification(notifData.title || 'Yorumunuza Yanıt Geldi', {
                         body: notifData.message || notifData.text || '',
                         icon: '/elements/img/bldizi-logo-notif.png',
-                        tag: `reply_${Date.now()}`,
+                        tag: notifData.commentId ? `reply_${notifData.commentId}` : `reply_${Date.now()}`,
                         url: targetUrl
                     });
                 }

@@ -163,4 +163,5 @@ export function initNotifications() {
 
     // Expose refresh function to window for global triggers
     window.wdiRefreshNotifications = fetchNotifications;
+    window.bldiziRefreshNotifications = fetchNotifications;
 }

@@ -186,7 +186,7 @@ class CommentModerationServiceTest {
         verify(notificationService, never()).createNotification(any(), any(), any(), any(), any(), any());
         verify(messagingTemplate).convertAndSend(eq("/topic/notifications/blUyesi"), any(Map.class));
         verify(webPushService).sendPushAsync(eq("blUyesi"), eq("Stayberry yorumunuza yanıt verdi"),
-                contains("Yeni bölüm akşam yayında!"), eq("/bl-seri-1-2#comments"), anyString());
+                eq("Yeni bölüm akşam yayında!"), eq("/bl-seri-1-2#comments"), anyString());
     }
 
     private Map<String, Object> row(UUID id, UUID userId, String text, boolean spoiler, int approvedCount) {

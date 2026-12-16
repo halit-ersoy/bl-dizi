@@ -15,7 +15,7 @@ import { initHeaderInteractions, initSearchExpansion } from "./searchExpansion.j
 import { initCalendar } from "./calendar.js?v=2";
 import { initNotifications } from "./notifications.js?v=2";
 import { initFeedback } from "./feedback.js?v=2";
-import { initMessagingManager } from "./messagingManager.js?v=2";
+import { initMessagingManager } from "./messagingManager.js?v=20261216";
 import { initAiSearch } from "./aiSearch.js?v=1";
 
 let loadingScreenHidden = false;

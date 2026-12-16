@@ -624,7 +624,7 @@ public class CommentModerationService {
             String title = (candidate.nickname() != null ? candidate.nickname() : "Biri") + " yorumunuza yanıt verdi";
             String cleanText = candidate.text() != null ? candidate.text().trim() : "";
             String snippet = cleanText.length() > 80 ? cleanText.substring(0, 77) + "..." : cleanText;
-            String message = (contentName != null && !contentName.isEmpty() ? "[" + contentName + "] " : "") + snippet;
+            String message = snippet;
 
             if (createDbNotification && notificationService != null) {
                 notificationService.createNotification(title, message, candidate.contentId(), "CommentReply", parentAuthorId, contentSlug);

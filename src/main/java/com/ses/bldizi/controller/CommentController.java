@@ -179,7 +179,7 @@ public class CommentController {
                             String title = (replierNickname != null ? replierNickname : "Biri") + " yorumunuza yanıt verdi";
                             String cleanText = (text != null ? text.trim() : "");
                             String snippet = cleanText.length() > 80 ? cleanText.substring(0, 77) + "..." : cleanText;
-                            String message = (contentName != null && !contentName.isEmpty() ? "[" + contentName + "] " : "") + snippet;
+                            String message = snippet;
 
                             // Save to persistent database notifications
                             notificationService.createNotification(title, message, contentId, "CommentReply", parentAuthorId, contentSlug);

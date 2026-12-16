@@ -59,6 +59,9 @@ export function showBrowserNotification(title, options = {}) {
         tag: options.tag || ('bldizi_' + Date.now()),
         renotify: true,
         silent: false,
+        data: {
+            url: options.url || '/'
+        },
         ...options
     };
 
@@ -76,6 +79,15 @@ export function showBrowserNotification(title, options = {}) {
         };
         return notif;
     } catch (e) {
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistration()
+                .then((reg) => {
+                    if (reg && typeof reg.showNotification === 'function') {
+                        return reg.showNotification(title, finalOptions);
+                    }
+                })
+                .catch((swErr) => console.debug('SW showNotification error:', swErr));
+        }
         console.debug('showBrowserNotification error:', e);
         return null;
     }

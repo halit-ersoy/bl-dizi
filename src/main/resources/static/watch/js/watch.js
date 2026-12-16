@@ -5,7 +5,7 @@ import { initContentDetails } from './contentDetails.js?v=3';
 import { initEpisodeSelection } from './episodeSelection.js?v=3';
 import { initSimilarContent } from './similarContent.js?v=2';
 import { handleImageSkeleton } from '../../elements/userLogged.js';
-import { initMessagingManager } from '../../homepage/js/messagingManager.js';
+import { initMessagingManager } from '../../homepage/js/messagingManager.js?v=20261216';
 
 document.addEventListener('DOMContentLoaded', async () => {
     try { initMessagingManager(); } catch(e) { console.debug('Messaging manager init error:', e); }
