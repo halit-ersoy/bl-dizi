@@ -8,7 +8,7 @@
         var injectNotifier = function () {
             if (window.WdiBadgeNotifier || !document.head) return;
             var s = document.createElement('script');
-            s.src = '/elements/badgeNotifier.js';
+            s.src = '/elements/badgeNotifier.js?v=20261216';
             s.defer = true;
             document.head.appendChild(s);
         };

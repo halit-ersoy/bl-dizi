@@ -1,6 +1,6 @@
 import { initVideoControls } from './videoControls.js';
 import { initListModal } from './listModal.js?v=2';
-import { initCommentsSection } from './comments.js?v=3';
+import { initCommentsSection } from './comments.js?v=20261216';
 import { initContentDetails } from './contentDetails.js?v=3';
 import { initEpisodeSelection } from './episodeSelection.js?v=3';
 import { initSimilarContent } from './similarContent.js?v=2';

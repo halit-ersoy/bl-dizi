@@ -193,6 +193,8 @@
     color: var(--primary-color);
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
 }
 
 .user-nickname {
