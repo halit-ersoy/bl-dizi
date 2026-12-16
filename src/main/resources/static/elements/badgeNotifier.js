@@ -303,12 +303,16 @@
         toast.href = '/profile';
         toast.className = 'wdi-achievement-toast';
         toast.style.setProperty('--badge-accent', badge.colorHex || '#ff4081');
+        const xpText = badge.xp ? ` • +${badge.xp} XP` : '';
+        const kickerText = (badge.tiered && badge.tier > 1)
+            ? `Seviye ${badge.tier} Açıldı!${xpText}`
+            : `Yeni Rozet Kazandın!${xpText}`;
         toast.innerHTML = `
             <div class="wdi-ach-icon">
                 <i class="fas ${escapeText(badge.icon || 'fa-trophy')}"></i>
             </div>
             <div class="wdi-ach-body">
-                <div class="wdi-ach-kicker">Yeni Rozet Kazandın!</div>
+                <div class="wdi-ach-kicker">${escapeText(kickerText)}</div>
                 <div class="wdi-ach-title">${escapeText(badge.name)}</div>
                 <p class="wdi-ach-desc">${escapeText(badge.description)}</p>
             </div>
@@ -336,8 +340,9 @@
         if (!Array.isArray(badges) || badges.length === 0) return;
         let added = false;
         badges.forEach(b => {
-            if (b && b.code && !shownCodesSession.has(b.code)) {
-                shownCodesSession.add(b.code);
+            const sessionKey = b && b.code ? `${b.code}_t${b.tier || 1}` : null;
+            if (sessionKey && !shownCodesSession.has(sessionKey)) {
+                shownCodesSession.add(sessionKey);
                 queue.push(b);
                 added = true;
             }

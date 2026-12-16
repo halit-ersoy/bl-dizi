@@ -15,7 +15,7 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="stylesheet" href="/elements/variables.css">
     <link rel="stylesheet" href="/elements/premium-modals.css">
-    <link rel="stylesheet" href="/profile/css/profile.css?v=20261213-7">
+    <link rel="stylesheet" href="/profile/css/profile.css?v=20261216-2">
     <script src="/homepage/js/devtools-protection.js"></script>
 </head>
 
@@ -108,6 +108,17 @@
 
                         <!-- Badge Showcase Strip -->
                         <div class="profile-badges-showcase" id="profile-badges-slot" style="display: none;"></div>
+
+                        <!-- XP & Rank Bar -->
+                        <div class="profile-rank-bar" id="profile-rank-bar" style="display: none;">
+                            <div class="profile-rank-head">
+                                <span class="profile-rank-title" id="profile-rank-title">Sv. 1 • Yeni İzleyici</span>
+                                <span class="profile-rank-xp" id="profile-rank-xp">0 / 50 XP</span>
+                            </div>
+                            <div class="profile-rank-track">
+                                <div class="profile-rank-fill" id="profile-rank-fill" style="width: 0%;"></div>
+                            </div>
+                        </div>
 
                         <p class="profile-bio" id="profile-bio"></p>
                     </div>
@@ -502,27 +513,95 @@
     <div id="cosmetics-modal" class="modal" style="display: none;">
         <div class="modal-content modal-cosmetics">
             <span class="close-btn" id="close-cosmetics-modal">&times;</span>
-            <div class="modal-badge-icon">
-                <i class="fas fa-wand-magic-sparkles"></i>
-            </div>
-            <h2>Çerçeve &amp; Özel Unvan</h2>
-            <p class="modal-desc">Kazandığın rozetlerle açılan avatar çerçevelerini ve özel unvanları profilinde sergile.</p>
 
-            <div class="cosmetics-section">
-                <h3 class="cosmetics-subtitle"><i class="fas fa-circle-notch"></i> Avatar Çerçevesi</h3>
-                <div class="cosmetics-frames-grid" id="cosmetics-frames-grid"></div>
+            <div class="cosmetics-modal-header">
+                <div class="cosmetics-header-left">
+                    <div class="cosmetics-header-icon">
+                        <i class="fas fa-wand-magic-sparkles"></i>
+                    </div>
+                    <div>
+                        <h2>Profil Görünümü &amp; Özelleştirme</h2>
+                        <p class="cosmetics-header-sub">Varsayılanlar dışındaki her özellik rozet açarak veya hedef XP seviyesine ulaşarak açılır.</p>
+                    </div>
+                </div>
+                <div class="cosmetics-rank-chip" id="cosmetics-modal-rank-chip">
+                    <i class="fas fa-star"></i>
+                    <span id="cosmetics-modal-rank-text">Sv. 1 • 0 XP</span>
+                </div>
             </div>
 
-            <div class="cosmetics-section">
-                <h3 class="cosmetics-subtitle"><i class="fas fa-tag"></i> Özel Unvan</h3>
-                <div class="cosmetics-titles-grid" id="cosmetics-titles-grid"></div>
+            <!-- Live Profile Card Preview -->
+            <div class="cosmetics-live-preview" id="cosmetics-live-preview" data-banner="">
+                <span class="cosmetics-preview-badge"><i class="fas fa-eye"></i> Canlı Önizleme</span>
+                <div class="cosmetics-live-row">
+                    <div class="cosmetics-live-avatar-frame profile-avatar-frame" id="cosmetics-live-frame" data-frame="">
+                        <div class="cosmetics-live-avatar" id="cosmetics-live-avatar">U</div>
+                    </div>
+                    <div class="cosmetics-live-meta">
+                        <div class="cosmetics-live-name-row">
+                            <strong class="cosmetics-live-nick" id="cosmetics-live-nick">@Kullanıcı</strong>
+                            <span class="profile-title-badge cosmetics-live-title" id="cosmetics-live-title" style="display: none;"></span>
+                        </div>
+                        <span class="cosmetics-live-hint" id="cosmetics-live-hint">Çerçeve: Varsayılan • Arka Plan: Temiz Cam</span>
+                    </div>
+                </div>
             </div>
 
-            <div class="modal-footer-actions">
-                <button type="button" class="profile-btn btn-secondary" id="cancel-cosmetics-btn">Vazgeç</button>
-                <button type="button" class="profile-btn btn-primary-glow" id="save-cosmetics-btn">
-                    <i class="fas fa-check"></i> Uygula
+            <!-- Segmented Navigation Tabs -->
+            <div class="cosmetics-tabs-bar" id="cosmetics-tabs-bar" role="tablist">
+                <button type="button" class="cosmetics-tab-btn active" data-cosmetic-tab="frames" role="tab">
+                    <i class="fas fa-circle-notch"></i>
+                    <span>Çerçeveler</span>
+                    <em class="cosmetics-tab-count" id="cosmetic-count-frames">0/0</em>
                 </button>
+                <button type="button" class="cosmetics-tab-btn" data-cosmetic-tab="banners" role="tab">
+                    <i class="fas fa-image"></i>
+                    <span>Arka Plan</span>
+                    <em class="cosmetics-tab-count" id="cosmetic-count-banners">0/0</em>
+                </button>
+                <button type="button" class="cosmetics-tab-btn" data-cosmetic-tab="nick" role="tab">
+                    <i class="fas fa-sparkles"></i>
+                    <span>Nick &amp; Parıltı</span>
+                    <em class="cosmetics-tab-count" id="cosmetic-count-nick">Kilitli</em>
+                </button>
+                <button type="button" class="cosmetics-tab-btn" data-cosmetic-tab="titles" role="tab">
+                    <i class="fas fa-tag"></i>
+                    <span>Ünvanlar</span>
+                    <em class="cosmetics-tab-count" id="cosmetic-count-titles">0/0</em>
+                </button>
+            </div>
+
+            <!-- Active Tab Panel Body -->
+            <div class="cosmetics-tab-body">
+                <div class="cosmetics-pane active" id="cosmetic-pane-frames">
+                    <div class="cosmetics-frames-grid" id="cosmetics-frames-grid"></div>
+                    <div class="cosmetics-color-control" id="cosmetics-frame-color-box"></div>
+                </div>
+
+                <div class="cosmetics-pane" id="cosmetic-pane-banners">
+                    <div class="cosmetics-banners-grid" id="cosmetics-banners-grid"></div>
+                    <div class="cosmetics-color-control" id="cosmetics-custom-banner-box"></div>
+                </div>
+
+                <div class="cosmetics-pane" id="cosmetic-pane-nick">
+                    <div class="cosmetics-nick-controls" id="cosmetics-nick-controls"></div>
+                </div>
+
+                <div class="cosmetics-pane" id="cosmetic-pane-titles">
+                    <div class="cosmetics-titles-grid" id="cosmetics-titles-grid"></div>
+                </div>
+            </div>
+
+            <div class="modal-footer-actions cosmetics-footer">
+                <button type="button" class="profile-btn btn-secondary cosmetics-reset-all-btn" id="reset-all-cosmetics-btn" title="Tüm görünümü varsayılana döndür">
+                    <i class="fas fa-rotate-left"></i> Varsayılana Dön
+                </button>
+                <div class="cosmetics-footer-right">
+                    <button type="button" class="profile-btn btn-secondary" id="cancel-cosmetics-btn">Vazgeç</button>
+                    <button type="button" class="profile-btn btn-primary-glow" id="save-cosmetics-btn">
+                        <i class="fas fa-check"></i> Uygula
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -584,7 +663,7 @@
         <p>&copy; <script>document.write(new Date().getFullYear())</script> BLD. Tüm hakları saklıdır.</p>
     </footer>
 
-    <script type="module" src="/profile/js/profile.js?v=20261213-9"></script>
+    <script type="module" src="/profile/js/profile.js?v=20261216-2"></script>
 </body>
 
 </html>

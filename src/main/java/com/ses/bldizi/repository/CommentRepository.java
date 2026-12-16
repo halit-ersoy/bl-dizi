@@ -82,7 +82,9 @@ public class CommentRepository {
                 CASE WHEN c.UserId = p_me.ID THEN 1 ELSE 0 END as isAuthor,
                 c.IsApproved,
                 p.Role,
-                p.isVerified
+                p.isVerified,
+                p.blNickColor AS nickColor,
+                p.blNickGlow AS nickGlow
             FROM Comments c
             LEFT JOIN Person p ON c.UserId = p.ID
             LEFT JOIN Person p_me ON p_me.ID = [dbo].[ResolveUserIdByCookie](TRY_CAST(? AS UNIQUEIDENTIFIER))
@@ -364,6 +366,12 @@ public class CommentRepository {
                 vm.setVerified(rs.getBoolean("isVerified"));
             } catch (SQLException e) {
                 vm.setVerified(false);
+            }
+
+            try {
+                vm.setNickColor(rs.getString("nickColor"));
+                vm.setNickGlow(rs.getString("nickGlow"));
+            } catch (SQLException ignored) {
             }
 
             try {

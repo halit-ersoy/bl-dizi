@@ -49,4 +49,10 @@ public class Person {
 
     private String avatarFrame;
     private String profileTitle;
+    private String frameColor;
+    private String bannerTheme;
+    private String bannerColor1;
+    private String bannerColor2;
+    private String nickColor;
+    private String nickGlow;
 }

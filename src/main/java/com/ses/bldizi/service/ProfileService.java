@@ -111,7 +111,15 @@ public class ProfileService {
         if (profileVisible) {
             try {
                 badgesPayload = badgeService.getBadgesForProfile(target.getId());
-                cosmeticsPayload = badgeService.getCosmeticsForUser(target.getId(), target.getAvatarFrame(), target.getProfileTitle());
+                boolean hasExtendedCosmetics = target.getFrameColor() != null
+                        || target.getBannerTheme() != null
+                        || target.getBannerColor1() != null
+                        || target.getBannerColor2() != null
+                        || target.getNickColor() != null
+                        || target.getNickGlow() != null;
+                cosmeticsPayload = hasExtendedCosmetics
+                        ? badgeService.getCosmeticsForUser(target.getId(), target)
+                        : badgeService.getCosmeticsForUser(target.getId(), target.getAvatarFrame(), target.getProfileTitle());
                 followersCount = badgeRepository.getFollowerCount(target.getId());
                 followingCount = badgeRepository.getFollowingCount(target.getId());
             } catch (Exception ignored) {}
@@ -122,10 +130,27 @@ public class ProfileService {
         profileMap.put("badgesData", badgesPayload);
         profileMap.put("avatarFrame", cosmeticsPayload.get("activeFrame"));
         profileMap.put("profileTitle", cosmeticsPayload.get("activeTitle"));
+        profileMap.put("bannerTheme", cosmeticsPayload.get("activeBannerTheme"));
+        profileMap.put("activeBanner", cosmeticsPayload.get("activeBanner"));
+        profileMap.put("frameColor", cosmeticsPayload.get("frameColor"));
+        profileMap.put("bannerColor1", cosmeticsPayload.get("bannerColor1"));
+        profileMap.put("bannerColor2", cosmeticsPayload.get("bannerColor2"));
+        profileMap.put("nickColor", cosmeticsPayload.get("nickColor"));
+        profileMap.put("nickGlow", cosmeticsPayload.get("nickGlow"));
+        profileMap.put("rank", cosmeticsPayload.getOrDefault("rank", Collections.emptyMap()));
         profileMap.put("cosmetics", isOwnProfile ? cosmeticsPayload : Collections.emptyMap());
         Map<String, Object> achievementMeta = new LinkedHashMap<>();
         achievementMeta.put("enabled", profileVisible);
         achievementMeta.put("frameId", cosmeticsPayload.get("activeFrame"));
+        achievementMeta.put("frameColor", cosmeticsPayload.get("frameColor"));
+        achievementMeta.put("bannerTheme", cosmeticsPayload.get("activeBannerTheme"));
+        achievementMeta.put("bannerColor1", cosmeticsPayload.get("bannerColor1"));
+        achievementMeta.put("bannerColor2", cosmeticsPayload.get("bannerColor2"));
+        achievementMeta.put("nickColor", cosmeticsPayload.get("nickColor"));
+        achievementMeta.put("nickGlow", cosmeticsPayload.get("nickGlow"));
+        achievementMeta.put("xp", badgesPayload.get("xp"));
+        achievementMeta.put("level", badgesPayload.get("level"));
+        achievementMeta.put("levelName", badgesPayload.get("levelName"));
         achievementMeta.put("showcaseSlots", 4);
         profileMap.put("achievementMeta", achievementMeta);
 

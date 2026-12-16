@@ -161,6 +161,22 @@ public class BadgeRepository {
                         END
                         """);
 
+                jdbcTemplate.execute("""
+                        IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('BLDizi_UserBadge') AND name = 'CurrentTier')
+                        BEGIN
+                            ALTER TABLE BLDizi_UserBadge ADD CurrentTier INT NOT NULL DEFAULT 1;
+                        END
+                        """);
+                jdbcTemplate.execute("""
+                        IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('BLDizi_UserBadge') AND name = 'NotifiedTier')
+                        BEGIN
+                            ALTER TABLE BLDizi_UserBadge ADD NotifiedTier INT NOT NULL DEFAULT 0;
+                        END
+                        """);
+                jdbcTemplate.execute("""
+                        UPDATE BLDizi_UserBadge SET NotifiedTier = CurrentTier WHERE Notified = 1 AND NotifiedTier = 0;
+                        """);
+                migrateLegacyMergedBadges();
                 syncBadgeDefinitions();
                 schemaEnsured = true;
             } catch (Exception e) {
@@ -189,6 +205,45 @@ public class BadgeRepository {
                     b.name(), b.description(), b.category(), b.rarity(), b.icon(), b.colorHex(), b.targetValue(), b.secret() ? 1 : 0, b.special() ? 1 : 0, b.sortOrder(),
                     b.code(),
                     b.code(), b.name(), b.description(), b.category(), b.rarity(), b.icon(), b.colorHex(), b.targetValue(), b.secret() ? 1 : 0, b.special() ? 1 : 0, b.sortOrder());
+        }
+    }
+
+    private void migrateLegacyMergedBadges() {
+        for (Map.Entry<String, BadgeCatalog.LegacyMergeTarget> entry : BadgeCatalog.LEGACY_MERGE_MAP.entrySet()) {
+            String oldCode = entry.getKey();
+            String newCode = entry.getValue().targetCode();
+            int minTier = entry.getValue().minTier();
+            try {
+                jdbcTemplate.update("""
+                        UPDATE tgt
+                        SET tgt.CurrentTier = CASE WHEN tgt.CurrentTier < ? THEN ? ELSE tgt.CurrentTier END,
+                            tgt.IsShowcased = CASE WHEN src.IsShowcased = 1 THEN 1 ELSE tgt.IsShowcased END
+                        FROM BLDizi_UserBadge tgt
+                        JOIN BLDizi_UserBadge src ON src.UserId = tgt.UserId
+                        WHERE tgt.BadgeCode = ? AND src.BadgeCode = ?
+                        """, minTier, minTier, newCode, oldCode);
+                jdbcTemplate.update("""
+                        INSERT INTO BLDizi_UserBadge (UserId, BadgeCode, UnlockedAt, Notified, IsShowcased, CurrentTier, NotifiedTier)
+                        SELECT UserId, ?, UnlockedAt, Notified, IsShowcased, ?, CASE WHEN Notified = 1 THEN ? ELSE 0 END
+                        FROM BLDizi_UserBadge src
+                        WHERE src.BadgeCode = ?
+                          AND NOT EXISTS (SELECT 1 FROM BLDizi_UserBadge ex WHERE ex.UserId = src.UserId AND ex.BadgeCode = ?)
+                        """, newCode, minTier, minTier, oldCode, newCode);
+                jdbcTemplate.update("DELETE FROM BLDizi_UserBadge WHERE BadgeCode = ?", oldCode);
+                jdbcTemplate.update("DELETE FROM BLDizi_UserBadgeEvent WHERE EventKey = ?", "REVOKED_" + oldCode);
+            } catch (Exception ignored) {}
+        }
+    }
+
+    public LocalDate getLatestActivityDate(UUID userId) {
+        ensureSchema();
+        try {
+            Date d = jdbcTemplate.queryForObject(
+                    "SELECT MAX(ActivityDate) FROM BLDizi_UserDailyActivity WHERE UserId = ?",
+                    Date.class, userId.toString());
+            return d != null ? d.toLocalDate() : null;
+        } catch (Exception e) {
+            return null;
         }
     }
 
@@ -247,7 +302,7 @@ public class BadgeRepository {
                     "SELECT COUNT(*) FROM BLDizi_UserContentVisit WHERE ContentId = ?",
                     Integer.class, contentId.toString());
             if (visitorsCount != null && visitorsCount == 1) {
-                return recordUniqueEvent(userId, "FIRST_DISCOVERY", contentId.toString());
+                return recordUniqueEvent(userId, "FIRST_DISCOVERY_" + contentId, contentId.toString());
             }
         } catch (Exception ignored) {}
         return false;
@@ -295,27 +350,51 @@ public class BadgeRepository {
         }
     }
 
-    public Set<String> getUnlockedBadgeCodes(UUID userId) {
+    public Map<String, Integer> getUnlockedBadgeTiers(UUID userId) {
         ensureSchema();
-        List<String> codes = jdbcTemplate.queryForList(
-                "SELECT BadgeCode FROM BLDizi_UserBadge WHERE UserId = ?",
-                String.class, userId.toString());
-        return new HashSet<>(codes);
+        Map<String, Integer> tiers = new HashMap<>();
+        try {
+            List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                    "SELECT BadgeCode, COALESCE(CurrentTier, 1) AS CurrentTier FROM BLDizi_UserBadge WHERE UserId = ?",
+                    userId.toString());
+            for (Map<String, Object> r : rows) {
+                String code = String.valueOf(r.get("BadgeCode"));
+                int tier = r.get("CurrentTier") instanceof Number n ? Math.max(1, n.intValue()) : 1;
+                tiers.put(code, tier);
+            }
+        } catch (Exception ignored) {}
+        return tiers;
+    }
+
+    public Set<String> getUnlockedBadgeCodes(UUID userId) {
+        return new HashSet<>(getUnlockedBadgeTiers(userId).keySet());
     }
 
     public boolean unlockBadge(UUID userId, String badgeCode) {
+        return unlockBadgeTier(userId, badgeCode, 1);
+    }
+
+    public boolean unlockBadgeTier(UUID userId, String badgeCode, int targetTier) {
         ensureSchema();
+        int clampedTier = Math.max(1, Math.min(3, targetTier));
         try {
-            Integer count = jdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM BLDizi_UserBadge WHERE UserId = ? AND BadgeCode = ?",
-                    Integer.class, userId.toString(), badgeCode);
-            if (count != null && count > 0) {
-                return false;
-            }
-            jdbcTemplate.update(
-                    "INSERT INTO BLDizi_UserBadge (UserId, BadgeCode, UnlockedAt, Notified, IsShowcased) VALUES (?, ?, GETUTCDATE(), 0, 0)",
+            List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                    "SELECT COALESCE(CurrentTier, 1) AS CurrentTier FROM BLDizi_UserBadge WHERE UserId = ? AND BadgeCode = ?",
                     userId.toString(), badgeCode);
-            return true;
+            if (rows.isEmpty()) {
+                jdbcTemplate.update(
+                        "INSERT INTO BLDizi_UserBadge (UserId, BadgeCode, UnlockedAt, Notified, IsShowcased, CurrentTier, NotifiedTier) VALUES (?, ?, GETUTCDATE(), 0, 0, ?, 0)",
+                        userId.toString(), badgeCode, clampedTier);
+                return true;
+            }
+            int currentTier = rows.get(0).get("CurrentTier") instanceof Number n ? n.intValue() : 1;
+            if (clampedTier > currentTier) {
+                jdbcTemplate.update(
+                        "UPDATE BLDizi_UserBadge SET CurrentTier = ?, Notified = 0, UnlockedAt = GETUTCDATE() WHERE UserId = ? AND BadgeCode = ?",
+                        clampedTier, userId.toString(), badgeCode);
+                return true;
+            }
+            return false;
         } catch (Exception e) {
             return false;
         }
@@ -324,14 +403,14 @@ public class BadgeRepository {
     public List<Map<String, Object>> getUserBadgesRaw(UUID userId) {
         ensureSchema();
         return jdbcTemplate.queryForList(
-                "SELECT BadgeCode, UnlockedAt, Notified, IsShowcased FROM BLDizi_UserBadge WHERE UserId = ? ORDER BY UnlockedAt DESC",
+                "SELECT BadgeCode, UnlockedAt, Notified, IsShowcased, COALESCE(CurrentTier, 1) AS CurrentTier, COALESCE(NotifiedTier, 0) AS NotifiedTier FROM BLDizi_UserBadge WHERE UserId = ? ORDER BY UnlockedAt DESC",
                 userId.toString());
     }
 
     public List<Map<String, Object>> getUnnotifiedBadges(UUID userId) {
         ensureSchema();
         return jdbcTemplate.queryForList(
-                "SELECT BadgeCode, UnlockedAt FROM BLDizi_UserBadge WHERE UserId = ? AND Notified = 0 ORDER BY UnlockedAt ASC",
+                "SELECT BadgeCode, UnlockedAt, COALESCE(CurrentTier, 1) AS CurrentTier, COALESCE(NotifiedTier, 0) AS NotifiedTier FROM BLDizi_UserBadge WHERE UserId = ? AND (Notified = 0 OR COALESCE(NotifiedTier, 0) < COALESCE(CurrentTier, 1)) ORDER BY UnlockedAt ASC",
                 userId.toString());
     }
 
@@ -348,7 +427,7 @@ public class BadgeRepository {
         }
 
         String placeholders = String.join(",", Collections.nCopies(uniqueIds.size(), "?"));
-        String sql = "SELECT UserId, BadgeCode, IsShowcased, UnlockedAt FROM BLDizi_UserBadge WHERE UserId IN (" + placeholders + ") AND IsShowcased = 1";
+        String sql = "SELECT UserId, BadgeCode, IsShowcased, UnlockedAt, COALESCE(CurrentTier, 1) AS CurrentTier FROM BLDizi_UserBadge WHERE UserId IN (" + placeholders + ") AND IsShowcased = 1";
         Object[] params = uniqueIds.stream().map(UUID::toString).toArray();
 
         try {
@@ -362,17 +441,21 @@ public class BadgeRepository {
                 BadgeDefinition def = BadgeCatalog.BY_CODE.get(code);
                 if (def == null) continue;
 
+                int tier = row.get("CurrentTier") instanceof Number n ? Math.max(1, n.intValue()) : 1;
+                BadgeDefinition.TierSpec spec = def.specForTier(tier);
                 boolean showcased = Boolean.TRUE.equals(row.get("IsShowcased"))
                         || (row.get("IsShowcased") instanceof Number n && n.intValue() == 1);
 
                 Map<String, Object> entry = new LinkedHashMap<>();
                 entry.put("code", def.code());
-                entry.put("name", def.name());
+                entry.put("name", def.isTiered() ? def.name() + " (Sv." + tier + ")" : def.name());
                 entry.put("icon", def.icon());
-                entry.put("colorHex", def.colorHex());
+                entry.put("colorHex", spec.colorHex());
                 entry.put("rarity", def.rarity());
+                entry.put("tier", tier);
+                entry.put("tiered", def.isTiered());
                 entry.put("_showcased", showcased);
-                entry.put("_weight", rarityWeight(def.rarity()));
+                entry.put("_weight", rarityWeight(def.rarity()) * 10 + tier);
 
                 grouped.computeIfAbsent(uid, k -> new ArrayList<>()).add(entry);
             }
@@ -393,6 +476,8 @@ public class BadgeRepository {
                             clean.put("icon", m.get("icon"));
                             clean.put("colorHex", m.get("colorHex"));
                             clean.put("rarity", m.get("rarity"));
+                            clean.put("tier", m.get("tier"));
+                            clean.put("tiered", m.get("tiered"));
                             return clean;
                         })
                         .toList();
@@ -424,7 +509,7 @@ public class BadgeRepository {
         if (codes == null || codes.isEmpty()) return;
         for (String code : codes) {
             jdbcTemplate.update(
-                    "UPDATE BLDizi_UserBadge SET Notified = 1 WHERE UserId = ? AND BadgeCode = ?",
+                    "UPDATE BLDizi_UserBadge SET Notified = 1, NotifiedTier = COALESCE(CurrentTier, 1) WHERE UserId = ? AND BadgeCode = ?",
                     userId.toString(), code);
         }
     }

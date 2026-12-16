@@ -170,9 +170,26 @@ public class ProfileController {
 
         String avatarFrame = body != null ? body.get("avatarFrame") : null;
         String profileTitle = body != null ? body.get("profileTitle") : null;
+        boolean hasExtendedFields = body != null && (body.containsKey("frameColor")
+                || body.containsKey("bannerTheme")
+                || body.containsKey("bannerColor1")
+                || body.containsKey("bannerColor2")
+                || body.containsKey("nickColor")
+                || body.containsKey("nickGlow"));
 
         try {
-            Map<String, Object> updated = badgeService.updateUserCosmetics(userId, avatarFrame, profileTitle);
+            Map<String, Object> updated = hasExtendedFields
+                    ? badgeService.updateUserCosmetics(
+                            userId,
+                            avatarFrame,
+                            profileTitle,
+                            body.get("frameColor"),
+                            body.get("bannerTheme"),
+                            body.get("bannerColor1"),
+                            body.get("bannerColor2"),
+                            body.get("nickColor"),
+                            body.get("nickGlow"))
+                    : badgeService.updateUserCosmetics(userId, avatarFrame, profileTitle);
             return ResponseEntity.ok(Map.of("success", true, "cosmetics", updated));
         } catch (IllegalArgumentException | IllegalStateException e) {
             return ResponseEntity.badRequest().body(Map.of("success", false, "message", e.getMessage()));

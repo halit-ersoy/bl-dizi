@@ -656,6 +656,7 @@
 
 .comment-showcase-badge {
     --badge-color: #ff4081;
+    position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -669,6 +670,24 @@
     text-decoration: none;
     transition: transform 0.2s ease, box-shadow 0.2s ease;
     flex-shrink: 0;
+}
+
+.comment-badge-tier {
+    position: absolute;
+    right: -4px;
+    bottom: -4px;
+    min-width: 13px;
+    height: 13px;
+    border-radius: 999px;
+    background: #0b0d14;
+    border: 1px solid var(--badge-color, #ff4081);
+    color: #fff;
+    font-size: 8px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
 }
 
 .comment-showcase-badge:hover {

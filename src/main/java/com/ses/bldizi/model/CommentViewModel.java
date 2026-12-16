@@ -176,6 +176,24 @@ public class CommentViewModel {
     private String moderationReason;
     private String aiNote;
     private Double moderationConfidence;
+    private String nickColor;
+    private String nickGlow;
+
+    public String getNickColor() {
+        return nickColor;
+    }
+
+    public void setNickColor(String nickColor) {
+        this.nickColor = nickColor;
+    }
+
+    public String getNickGlow() {
+        return nickGlow;
+    }
+
+    public void setNickGlow(String nickGlow) {
+        this.nickGlow = nickGlow;
+    }
 
     public String getModerationStatus() {
         return moderationStatus;

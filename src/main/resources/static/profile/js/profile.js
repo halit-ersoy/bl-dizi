@@ -7,6 +7,16 @@ let badgeFilterStatus = 'ALL';
 let watchStatusFilter = 'ALL';
 let selectedCosmeticFrame = null;
 let selectedCosmeticTitle = null;
+let selectedCosmeticFrameColor = null;
+let selectedCosmeticBannerTheme = null;
+let selectedCosmeticBannerColor1 = null;
+let selectedCosmeticBannerColor2 = null;
+let selectedCosmeticNickColor = null;
+let selectedCosmeticNickGlow = null;
+
+function isValidHexColor(val) {
+    return typeof val === 'string' && /^#[0-9a-fA-F]{6}$/.test(val.trim());
+}
 
 document.addEventListener('DOMContentLoaded', () => {
     initTabs();
@@ -118,10 +128,35 @@ function renderProfile(data) {
     // Avatar + Future Frame Hook
     renderAvatar(p);
 
-    // Nickname, Verified, Role
+    // Profile Hero Banner Theme
+    const heroEl = document.querySelector('.profile-hero');
+    if (heroEl) {
+        const banner = p.bannerTheme || p.achievementMeta?.bannerTheme || '';
+        if (visibility.profileVisible !== false && banner) {
+            heroEl.setAttribute('data-banner', banner);
+        } else {
+            heroEl.removeAttribute('data-banner');
+        }
+        const c1 = visibility.profileVisible !== false ? (p.bannerColor1 || p.achievementMeta?.bannerColor1) : null;
+        const c2 = visibility.profileVisible !== false ? (p.bannerColor2 || p.achievementMeta?.bannerColor2) : null;
+        if (isValidHexColor(c1)) heroEl.style.setProperty('--banner-c1', c1.trim());
+        else heroEl.style.removeProperty('--banner-c1');
+        if (isValidHexColor(c2)) heroEl.style.setProperty('--banner-c2', c2.trim());
+        else heroEl.style.removeProperty('--banner-c2');
+    }
+
+    // Nickname, Verified, Role & Custom Nick Color/Glow
     const fullNameEl = document.getElementById('profile-fullname');
     const displayNickname = p.nickname || 'Kullanıcı';
-    if (fullNameEl) fullNameEl.textContent = displayNickname;
+    if (fullNameEl) {
+        fullNameEl.textContent = displayNickname;
+        const nCol = visibility.profileVisible !== false ? (p.nickColor || p.achievementMeta?.nickColor) : null;
+        const nGlow = visibility.profileVisible !== false ? (p.nickGlow || p.achievementMeta?.nickGlow) : null;
+        fullNameEl.style.color = isValidHexColor(nCol) ? nCol.trim() : '';
+        fullNameEl.style.textShadow = isValidHexColor(nGlow)
+            ? `0 0 10px ${nGlow.trim()}aa, 0 0 24px ${nGlow.trim()}66`
+            : '';
+    }
 
     const verifiedEl = document.getElementById('profile-verified-badge');
     if (verifiedEl) verifiedEl.style.display = p.isVerified ? 'inline-flex' : 'none';
@@ -323,6 +358,14 @@ function renderAvatar(profile) {
     if (frameEl) {
         const frameId = profile.avatarFrame || profile.achievementMeta?.frameId || '';
         frameEl.setAttribute('data-frame', frameId);
+        const fColor = profile.frameColor || profile.achievementMeta?.frameColor || '';
+        if (isValidHexColor(fColor)) {
+            frameEl.style.setProperty('--custom-frame-color', fColor.trim());
+            frameEl.setAttribute('data-has-custom-frame-color', '1');
+        } else {
+            frameEl.style.removeProperty('--custom-frame-color');
+            frameEl.removeAttribute('data-has-custom-frame-color');
+        }
     }
 
     if (profile.id) {
@@ -360,12 +403,28 @@ function renderFutureBadgesHook(profile) {
 
     const badgesData = profile.badgesData || {};
     const unlockedCount = badgesData.unlockedCount || 0;
-    const totalCount = badgesData.totalCount || 37;
+    const totalCount = badgesData.totalCount || 43;
     const completionPercent = badgesData.completionPercent || 0;
     const showcased = Array.isArray(badgesData.showcased) ? badgesData.showcased : [];
+    const userLevel = badgesData.level || profile.rank?.level || 1;
+    const userXp = badgesData.xp ?? profile.rank?.xp ?? 0;
+    const levelName = badgesData.levelName || profile.rank?.levelName || 'Yeni İzleyici';
+    const nextLevelXp = badgesData.nextLevelXp ?? profile.rank?.nextLevelXp ?? 50;
+    const levelPct = badgesData.levelProgressPercent ?? profile.rank?.progressPercent ?? 0;
+
+    const rankBar = document.getElementById('profile-rank-bar');
+    if (rankBar) {
+        const rankTitleEl = document.getElementById('profile-rank-title');
+        const rankXpEl = document.getElementById('profile-rank-xp');
+        const rankFillEl = document.getElementById('profile-rank-fill');
+        if (rankTitleEl) rankTitleEl.textContent = `Sv. ${userLevel} • ${levelName}`;
+        if (rankXpEl) rankXpEl.textContent = `${formatNumber(userXp)} / ${formatNumber(nextLevelXp)} XP`;
+        if (rankFillEl) rankFillEl.style.width = `${Math.min(100, Math.max(0, levelPct))}%`;
+        rankBar.style.display = 'block';
+    }
 
     if (levelSlot && levelText) {
-        levelText.textContent = `${unlockedCount}/${totalCount}`;
+        levelText.textContent = `Sv.${userLevel} • ${unlockedCount}/${totalCount}`;
         levelSlot.hidden = false;
         levelSlot.style.display = 'inline-flex';
         levelSlot.onclick = () => switchTab('badges', true);
@@ -376,7 +435,7 @@ function renderFutureBadgesHook(profile) {
             badgesSlot.innerHTML = showcased.map(b => `
                 <button type="button" class="showcase-badge-pill" style="--badge-color: ${escapeHtml(b.colorHex || '#ff4081')}" title="${escapeHtml(b.description || '')}">
                     <i class="fas ${escapeHtml(b.icon || 'fa-trophy')}"></i>
-                    <span>${escapeHtml(b.name)}</span>
+                    <span>${escapeHtml(b.name)}${b.tiered && b.currentTier ? ` (Sv.${b.currentTier})` : ''}</span>
                 </button>
             `).join('');
             badgesSlot.querySelectorAll('.showcase-badge-pill').forEach(btn => {
@@ -468,11 +527,24 @@ function renderBadgesPanel(items, isOwnProfile) {
         };
         const r = rarityMap[(b.rarity || 'COMMON').toUpperCase()] || rarityMap.COMMON;
         const unlockedDate = b.unlockedAt ? formatRelativeDate(b.unlockedAt) : '';
+        const currentTier = b.currentTier ?? (b.unlocked ? 1 : 0);
+        const maxTier = b.maxTier ?? 1;
+        const isFullyMaxed = b.unlocked && currentTier >= maxTier;
 
-        const progressHtml = !b.unlocked
+        const tiersHtml = b.tiered && Array.isArray(b.tiers) && b.tiers.length > 1
+            ? `<div class="badge-tier-steps">
+                ${b.tiers.map(t => `
+                    <span class="badge-tier-step ${t.unlocked ? 'is-done' : ''}" style="--tier-color: ${escapeHtml(t.colorHex || '#ff4081')}" title="${escapeHtml(t.description || '')}">
+                        <i class="fas ${t.unlocked ? 'fa-check' : 'fa-circle'}"></i> Sv.${t.tier} (${t.targetValue})
+                    </span>
+                `).join('')}
+               </div>`
+            : '';
+
+        const progressHtml = !isFullyMaxed
             ? `<div class="badge-progress-wrap">
                     <div class="badge-progress-labels">
-                        <span>İlerleme</span>
+                        <span>${b.tiered && b.unlocked ? `Sonraki: Sv.${currentTier + 1} (${escapeHtml(b.nextTierTitle || '')})` : 'İlerleme'}</span>
                         <span>${b.currentValue ?? 0} / ${b.targetValue ?? 1} (%${b.progressPercent ?? 0})</span>
                     </div>
                     <div class="badge-progress-track">
@@ -487,6 +559,10 @@ function renderBadgesPanel(items, isOwnProfile) {
                </button>`
             : '';
 
+        const xpPillHtml = (b.earnedXp > 0)
+            ? `<span class="badge-xp-pill">+${b.earnedXp} XP</span>`
+            : '';
+
         return `
             <div class="badge-card ${b.unlocked ? 'is-unlocked' : 'is-locked'}" style="--badge-color: ${escapeHtml(b.colorHex || '#ff4081')}">
                 <div class="badge-card-top">
@@ -494,17 +570,19 @@ function renderBadgesPanel(items, isOwnProfile) {
                         <i class="fas ${escapeHtml(b.icon || 'fa-trophy')}"></i>
                     </div>
                     <div class="badge-title-wrap">
-                        <h3 class="badge-name">${escapeHtml(b.name)}</h3>
+                        <h3 class="badge-name">${escapeHtml(b.name)}${b.tiered && currentTier > 0 ? ` • Sv.${currentTier}/${maxTier}` : ''}</h3>
                         <div class="badge-meta-tags">
                             <span class="rarity-pill ${r.cls}">${r.label}</span>
+                            ${xpPillHtml}
                             ${b.secret ? '<span class="rarity-pill" style="background:rgba(255,255,255,0.08);color:#ccc;">Gizli</span>' : ''}
                         </div>
                     </div>
                 </div>
                 <p class="badge-desc">${escapeHtml(b.description)}</p>
+                ${tiersHtml}
                 ${progressHtml}
                 <div class="badge-card-footer">
-                    <span>${b.unlocked ? `<i class="fas fa-check-circle" style="color:${escapeHtml(b.colorHex || '#ff4081')};"></i> Kazanıldı • ${escapeHtml(unlockedDate)}` : '<i class="fas fa-lock"></i> Kilitli'}</span>
+                    <span>${b.unlocked ? `<i class="fas fa-check-circle" style="color:${escapeHtml(b.colorHex || '#ff4081')};"></i> ${b.tiered ? `Sv.${currentTier}/${maxTier}` : 'Kazanıldı'} • ${escapeHtml(unlockedDate)}` : '<i class="fas fa-lock"></i> Kilitli'}</span>
                     ${showcaseBtn}
                 </div>
             </div>
@@ -1413,11 +1491,24 @@ function openPrivacyModal() {
 }
 
 /* --- Cosmetics Modal --- */
+let activeCosmeticTab = 'frames';
+
+function switchCosmeticTab(tabKey) {
+    activeCosmeticTab = tabKey || 'frames';
+    document.querySelectorAll('#cosmetics-tabs-bar .cosmetics-tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.cosmeticTab === activeCosmeticTab);
+    });
+    document.querySelectorAll('.cosmetics-tab-body .cosmetics-pane').forEach(pane => {
+        pane.classList.toggle('active', pane.id === `cosmetic-pane-${activeCosmeticTab}`);
+    });
+}
+
 function initCosmeticsModal() {
     const modal = document.getElementById('cosmetics-modal');
     const closeBtn = document.getElementById('close-cosmetics-modal');
     const cancelBtn = document.getElementById('cancel-cosmetics-btn');
     const saveBtn = document.getElementById('save-cosmetics-btn');
+    const resetAllBtn = document.getElementById('reset-all-cosmetics-btn');
 
     const closeModal = () => {
         if (modal) modal.style.display = 'none';
@@ -1427,6 +1518,22 @@ function initCosmeticsModal() {
     cancelBtn?.addEventListener('click', closeModal);
     window.addEventListener('click', (e) => {
         if (e.target === modal) closeModal();
+    });
+
+    document.querySelectorAll('#cosmetics-tabs-bar .cosmetics-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchCosmeticTab(btn.dataset.cosmeticTab));
+    });
+
+    resetAllBtn?.addEventListener('click', () => {
+        selectedCosmeticFrame = null;
+        selectedCosmeticTitle = null;
+        selectedCosmeticFrameColor = null;
+        selectedCosmeticBannerTheme = null;
+        selectedCosmeticBannerColor1 = null;
+        selectedCosmeticBannerColor2 = null;
+        selectedCosmeticNickColor = null;
+        selectedCosmeticNickGlow = null;
+        renderCosmeticsModalOptions(profileState?.profile?.cosmetics || {});
     });
 
     saveBtn?.addEventListener('click', async () => {
@@ -1439,7 +1546,13 @@ function initCosmeticsModal() {
                 credentials: 'include',
                 body: JSON.stringify({
                     avatarFrame: selectedCosmeticFrame,
-                    profileTitle: selectedCosmeticTitle
+                    profileTitle: selectedCosmeticTitle,
+                    frameColor: selectedCosmeticFrameColor,
+                    bannerTheme: selectedCosmeticBannerTheme,
+                    bannerColor1: selectedCosmeticBannerColor1,
+                    bannerColor2: selectedCosmeticBannerColor2,
+                    nickColor: selectedCosmeticNickColor,
+                    nickGlow: selectedCosmeticNickGlow
                 })
             });
             const data = await res.json();
@@ -1448,13 +1561,25 @@ function initCosmeticsModal() {
                     profileState.profile.cosmetics = data.cosmetics;
                     profileState.profile.avatarFrame = data.cosmetics.activeFrame || null;
                     profileState.profile.profileTitle = data.cosmetics.activeTitle || null;
+                    profileState.profile.frameColor = data.cosmetics.frameColor || null;
+                    profileState.profile.bannerTheme = data.cosmetics.activeBannerTheme || null;
+                    profileState.profile.bannerColor1 = data.cosmetics.bannerColor1 || null;
+                    profileState.profile.bannerColor2 = data.cosmetics.bannerColor2 || null;
+                    profileState.profile.nickColor = data.cosmetics.nickColor || null;
+                    profileState.profile.nickGlow = data.cosmetics.nickGlow || null;
                     if (profileState.profile.achievementMeta) {
                         profileState.profile.achievementMeta.frameId = data.cosmetics.activeFrame || null;
+                        profileState.profile.achievementMeta.frameColor = data.cosmetics.frameColor || null;
+                        profileState.profile.achievementMeta.bannerTheme = data.cosmetics.activeBannerTheme || null;
+                        profileState.profile.achievementMeta.bannerColor1 = data.cosmetics.bannerColor1 || null;
+                        profileState.profile.achievementMeta.bannerColor2 = data.cosmetics.bannerColor2 || null;
+                        profileState.profile.achievementMeta.nickColor = data.cosmetics.nickColor || null;
+                        profileState.profile.achievementMeta.nickGlow = data.cosmetics.nickGlow || null;
                     }
                     renderProfile(profileState);
                 }
                 closeModal();
-                showToast('Çerçeve ve unvan güncellendi.');
+                showToast('Profil görünümü güncellendi.');
             } else {
                 showToast(data.message || 'Güncelleme başarısız.');
             }
@@ -1472,16 +1597,132 @@ function openCosmeticsModal() {
     const cosmetics = profileState?.profile?.cosmetics || {};
     selectedCosmeticFrame = cosmetics.activeFrame || null;
     selectedCosmeticTitle = cosmetics.activeTitle?.code || null;
+    selectedCosmeticFrameColor = cosmetics.frameColor || null;
+    selectedCosmeticBannerTheme = cosmetics.activeBannerTheme || null;
+    selectedCosmeticBannerColor1 = cosmetics.bannerColor1 || null;
+    selectedCosmeticBannerColor2 = cosmetics.bannerColor2 || null;
+    selectedCosmeticNickColor = cosmetics.nickColor || null;
+    selectedCosmeticNickGlow = cosmetics.nickGlow || null;
 
+    switchCosmeticTab('frames');
     renderCosmeticsModalOptions(cosmetics);
     if (modal) modal.style.display = 'flex';
+}
+
+function updateLiveCosmeticsPreview(cosmetics) {
+    const profile = profileState?.profile || {};
+    const rank = cosmetics?.rank || profile.rank || {};
+    const rankTextEl = document.getElementById('cosmetics-modal-rank-text');
+    if (rankTextEl) {
+        const lvl = rank.level || profile.badgesData?.level || 1;
+        const xp = rank.xp ?? profile.badgesData?.xp ?? 0;
+        rankTextEl.textContent = `Sv. ${lvl} • ${formatNumber(xp)} XP`;
+    }
+
+    const previewCard = document.getElementById('cosmetics-live-preview');
+    if (previewCard) {
+        previewCard.setAttribute('data-banner', selectedCosmeticBannerTheme || '');
+        if (isValidHexColor(selectedCosmeticBannerColor1)) {
+            previewCard.style.setProperty('--banner-c1', selectedCosmeticBannerColor1);
+        } else {
+            previewCard.style.removeProperty('--banner-c1');
+        }
+        if (isValidHexColor(selectedCosmeticBannerColor2)) {
+            previewCard.style.setProperty('--banner-c2', selectedCosmeticBannerColor2);
+        } else {
+            previewCard.style.removeProperty('--banner-c2');
+        }
+    }
+
+    const liveFrame = document.getElementById('cosmetics-live-frame');
+    if (liveFrame) {
+        liveFrame.setAttribute('data-frame', selectedCosmeticFrame || '');
+        if (isValidHexColor(selectedCosmeticFrameColor)) {
+            liveFrame.style.setProperty('--custom-frame-color', selectedCosmeticFrameColor);
+            liveFrame.setAttribute('data-has-custom-frame-color', '1');
+        } else {
+            liveFrame.style.removeProperty('--custom-frame-color');
+            liveFrame.removeAttribute('data-has-custom-frame-color');
+        }
+    }
+
+    const liveAvatar = document.getElementById('cosmetics-live-avatar');
+    const mainAvatar = document.getElementById('profile-avatar');
+    if (liveAvatar) {
+        const bgImg = mainAvatar?.style.backgroundImage;
+        if (bgImg && bgImg !== 'none') {
+            liveAvatar.style.backgroundImage = bgImg;
+            liveAvatar.textContent = '';
+        } else {
+            liveAvatar.style.backgroundImage = 'none';
+            liveAvatar.textContent = (profile.nickname || 'U').charAt(0).toUpperCase();
+        }
+    }
+
+    const liveNick = document.getElementById('cosmetics-live-nick');
+    if (liveNick) {
+        liveNick.textContent = '@' + (profile.nickname || 'Kullanıcı');
+        liveNick.style.color = isValidHexColor(selectedCosmeticNickColor) ? selectedCosmeticNickColor : '#ffffff';
+        liveNick.style.textShadow = isValidHexColor(selectedCosmeticNickGlow)
+            ? `0 0 10px ${selectedCosmeticNickGlow}b0, 0 0 22px ${selectedCosmeticNickGlow}70`
+            : 'none';
+    }
+
+    const liveTitle = document.getElementById('cosmetics-live-title');
+    if (liveTitle) {
+        const titles = Array.isArray(cosmetics?.titles) ? cosmetics.titles : [];
+        const matchedTitle = titles.find(t => t.code === selectedCosmeticTitle);
+        if (matchedTitle) {
+            liveTitle.textContent = matchedTitle.name;
+            liveTitle.style.setProperty('--title-color', matchedTitle.colorHex || '#ff4081');
+            liveTitle.style.display = 'inline-flex';
+        } else {
+            liveTitle.style.display = 'none';
+        }
+    }
+
+    const hintEl = document.getElementById('cosmetics-live-hint');
+    if (hintEl) {
+        const frames = Array.isArray(cosmetics?.frames) ? cosmetics.frames : [];
+        const banners = Array.isArray(cosmetics?.banners) ? cosmetics.banners : [];
+        const fName = frames.find(f => f.code === selectedCosmeticFrame)?.name || 'Varsayılan';
+        const bName = banners.find(b => b.code === selectedCosmeticBannerTheme)?.name || 'Temiz Cam';
+        hintEl.textContent = `Çerçeve: ${fName} • Arka Plan: ${bName}`;
+    }
+}
+
+function buildQuickSwatches(palette, activeColor, dataAttr) {
+    return `<div class="cosmetic-swatch-strip">
+        ${palette.map(hex => `<button type="button" class="cosmetic-color-dot ${activeColor?.toLowerCase() === hex.toLowerCase() ? 'is-active' : ''}" style="background:${hex};" data-${dataAttr}="${hex}" title="${hex}"></button>`).join('')}
+    </div>`;
 }
 
 function renderCosmeticsModalOptions(cosmetics) {
     const framesGrid = document.getElementById('cosmetics-frames-grid');
     const titlesGrid = document.getElementById('cosmetics-titles-grid');
+    const bannersGrid = document.getElementById('cosmetics-banners-grid');
+    const frameColorBox = document.getElementById('cosmetics-frame-color-box');
+    const customBannerBox = document.getElementById('cosmetics-custom-banner-box');
+    const nickControls = document.getElementById('cosmetics-nick-controls');
     const frames = Array.isArray(cosmetics.frames) ? cosmetics.frames : [];
     const titles = Array.isArray(cosmetics.titles) ? cosmetics.titles : [];
+    const banners = Array.isArray(cosmetics.banners) ? cosmetics.banners : [];
+    const unlocks = cosmetics.featureUnlocks || {};
+    const swatchPalette = ['#ff4081', '#7c4dff', '#38bdf8', '#1ed760', '#f43f5e', '#f97316', '#ffb700'];
+
+    const framesUnlockedCount = frames.filter(f => f.unlocked).length;
+    const bannersUnlockedCount = banners.filter(b => b.unlocked).length;
+    const titlesUnlockedCount = titles.filter(t => t.unlocked).length;
+    const nickUnlockedCount = (unlocks.customNickColor ? 1 : 0) + (unlocks.customNickGlow ? 1 : 0);
+
+    const cFrames = document.getElementById('cosmetic-count-frames');
+    const cBanners = document.getElementById('cosmetic-count-banners');
+    const cNick = document.getElementById('cosmetic-count-nick');
+    const cTitles = document.getElementById('cosmetic-count-titles');
+    if (cFrames) cFrames.textContent = `${framesUnlockedCount}/${frames.length}`;
+    if (cBanners) cBanners.textContent = `${bannersUnlockedCount}/${banners.length}`;
+    if (cNick) cNick.textContent = `${nickUnlockedCount}/2`;
+    if (cTitles) cTitles.textContent = `${titlesUnlockedCount}/${titles.length}`;
 
     if (framesGrid) {
         const noneBtn = `
@@ -1490,23 +1731,30 @@ function renderCosmeticsModalOptions(cosmetics) {
                     <div class="cosmetic-preview-inner"><i class="fas fa-ban"></i></div>
                 </div>
                 <span class="cosmetic-opt-name">Çerçevesiz</span>
-                <span class="cosmetic-opt-req">Varsayılan</span>
+                <span class="cosmetic-opt-req is-unlocked">Varsayılan</span>
             </button>
         `;
-        const frameBtns = frames.map(f => `
+        const frameBtns = frames.map(f => {
+            const customStyle = f.code === 'custom_ring' && isValidHexColor(selectedCosmeticFrameColor)
+                ? `style="--custom-frame-color: ${escapeHtml(selectedCosmeticFrameColor)}"`
+                : '';
+            return `
             <button type="button"
                 class="cosmetic-frame-option ${selectedCosmeticFrame === f.code ? 'is-selected' : ''} ${!f.unlocked ? 'is-locked' : ''}"
                 data-frame-code="${escapeHtml(f.code)}"
                 ${!f.unlocked ? `disabled title="${escapeHtml(f.requirementLabel)}"` : ''}>
-                <div class="cosmetic-preview-ring" data-frame="${escapeHtml(f.code)}">
+                <div class="cosmetic-preview-ring" data-frame="${escapeHtml(f.code)}" ${customStyle}>
                     <div class="cosmetic-preview-inner">
                         ${f.unlocked ? '<i class="fas fa-user"></i>' : '<i class="fas fa-lock"></i>'}
                     </div>
                 </div>
                 <span class="cosmetic-opt-name">${escapeHtml(f.name)}</span>
-                <span class="cosmetic-opt-req">${f.unlocked ? 'Açık' : escapeHtml(f.requirementLabel)}</span>
+                <span class="cosmetic-opt-req ${f.unlocked ? 'is-unlocked' : ''}">
+                    ${f.unlocked ? '<i class="fas fa-check"></i> Açık' : `<i class="fas fa-lock"></i> ${escapeHtml(f.requirementLabel)}`}
+                </span>
             </button>
-        `).join('');
+        `;
+        }).join('');
         framesGrid.innerHTML = noneBtn + frameBtns;
 
         framesGrid.querySelectorAll('.cosmetic-frame-option:not(:disabled)').forEach(btn => {
@@ -1517,21 +1765,219 @@ function renderCosmeticsModalOptions(cosmetics) {
         });
     }
 
+    if (frameColorBox) {
+        const canColor = Boolean(unlocks.customFrameColor);
+        const curColor = isValidHexColor(selectedCosmeticFrameColor) ? selectedCosmeticFrameColor : '#ff4081';
+        const reqXp = unlocks.customFrameColorXp || 360;
+        frameColorBox.innerHTML = `
+            <div class="cosmetic-control-row">
+                <div>
+                    <span class="cosmetic-control-label"><i class="fas fa-palette"></i> Özel Çerçeve Rengi</span>
+                    <p class="cosmetic-control-desc">Özel Renkli Halka veya mevcut çerçevene dilediğin neon rengi ver.</p>
+                </div>
+                ${canColor
+                    ? `<div class="cosmetic-picker-group">
+                            ${buildQuickSwatches(swatchPalette, selectedCosmeticFrameColor, 'fc-swatch')}
+                            <input type="color" id="inp-frame-color" value="${escapeHtml(curColor)}">
+                            <button type="button" class="cosmetic-reset-btn" id="btn-reset-frame-color">Sıfırla</button>
+                       </div>`
+                    : `<span class="cosmetic-lock-pill"><i class="fas fa-lock"></i> Sv.${unlocks.customFrameColorLevel || 5} (${formatNumber(reqXp)} XP) veya Sadık Üye Sv.2 gerekir</span>`}
+            </div>
+        `;
+        if (canColor) {
+            frameColorBox.querySelectorAll('[data-fc-swatch]').forEach(dot => {
+                dot.addEventListener('click', () => {
+                    selectedCosmeticFrameColor = dot.dataset.fcSwatch;
+                    if (!selectedCosmeticFrame) selectedCosmeticFrame = 'custom_ring';
+                    renderCosmeticsModalOptions(cosmetics);
+                });
+            });
+            document.getElementById('inp-frame-color')?.addEventListener('input', (e) => {
+                selectedCosmeticFrameColor = e.target.value;
+                if (!selectedCosmeticFrame) selectedCosmeticFrame = 'custom_ring';
+                const ring = framesGrid?.querySelector('.cosmetic-preview-ring[data-frame="custom_ring"]');
+                if (ring) ring.style.setProperty('--custom-frame-color', selectedCosmeticFrameColor);
+                updateLiveCosmeticsPreview(cosmetics);
+            });
+            document.getElementById('btn-reset-frame-color')?.addEventListener('click', () => {
+                selectedCosmeticFrameColor = null;
+                renderCosmeticsModalOptions(cosmetics);
+            });
+        }
+    }
+
+    if (bannersGrid) {
+        const noneBanner = `
+            <button type="button" class="cosmetic-banner-option ${!selectedCosmeticBannerTheme ? 'is-selected' : ''}" data-banner-code="">
+                <div class="cosmetic-banner-swatch" data-banner=""><i class="fas fa-ban"></i></div>
+                <span class="cosmetic-opt-name">Varsayılan</span>
+                <span class="cosmetic-opt-req is-unlocked">Temiz Cam</span>
+            </button>
+        `;
+        const bannerBtns = banners.map(b => `
+            <button type="button"
+                class="cosmetic-banner-option ${selectedCosmeticBannerTheme === b.code ? 'is-selected' : ''} ${!b.unlocked ? 'is-locked' : ''}"
+                data-banner-code="${escapeHtml(b.code)}"
+                ${!b.unlocked ? `disabled title="${escapeHtml(b.requirementLabel)}"` : ''}>
+                <div class="cosmetic-banner-swatch" data-banner="${escapeHtml(b.code)}">
+                    ${b.unlocked ? '<i class="fas fa-sparkles"></i>' : '<i class="fas fa-lock"></i>'}
+                </div>
+                <span class="cosmetic-opt-name">${escapeHtml(b.name)}</span>
+                <span class="cosmetic-opt-req ${b.unlocked ? 'is-unlocked' : ''}">
+                    ${b.unlocked ? '<i class="fas fa-check"></i> Açık' : `<i class="fas fa-lock"></i> ${escapeHtml(b.requirementLabel)}`}
+                </span>
+            </button>
+        `).join('');
+        bannersGrid.innerHTML = noneBanner + bannerBtns;
+
+        bannersGrid.querySelectorAll('.cosmetic-banner-option:not(:disabled)').forEach(btn => {
+            btn.addEventListener('click', () => {
+                selectedCosmeticBannerTheme = btn.dataset.bannerCode || null;
+                renderCosmeticsModalOptions(cosmetics);
+            });
+        });
+    }
+
+    if (customBannerBox) {
+        const canBanner = Boolean(unlocks.customBanner);
+        const c1 = isValidHexColor(selectedCosmeticBannerColor1) ? selectedCosmeticBannerColor1 : '#ff4081';
+        const c2 = isValidHexColor(selectedCosmeticBannerColor2) ? selectedCosmeticBannerColor2 : '#7c4dff';
+        const reqXp = unlocks.customBannerXp || 1050;
+        customBannerBox.innerHTML = `
+            <div class="cosmetic-control-row">
+                <div>
+                    <span class="cosmetic-control-label"><i class="fas fa-fill-drip"></i> Özel Arka Plan Gradyan Oluşturucu</span>
+                    <p class="cosmetic-control-desc">Sol ve sağ renkleri seçerek profil kartına özel çift renkli arka plan tasarla.</p>
+                </div>
+                ${canBanner
+                    ? `<div class="cosmetic-picker-group">
+                            <input type="color" id="inp-banner-c1" value="${escapeHtml(c1)}" title="Sol Renk">
+                            <input type="color" id="inp-banner-c2" value="${escapeHtml(c2)}" title="Sağ Renk">
+                            <button type="button" class="cosmetic-reset-btn" id="btn-reset-banner-colors">Sıfırla</button>
+                       </div>`
+                    : `<span class="cosmetic-lock-pill"><i class="fas fa-lock"></i> Sv.${unlocks.customBannerLevel || 8} (${formatNumber(reqXp)} XP) veya Koleksiyoncu Sv.2 gerekir</span>`}
+            </div>
+        `;
+        if (canBanner) {
+            document.getElementById('inp-banner-c1')?.addEventListener('input', (e) => {
+                selectedCosmeticBannerColor1 = e.target.value;
+                selectedCosmeticBannerTheme = 'custom_gradient';
+                updateLiveCosmeticsPreview(cosmetics);
+            });
+            document.getElementById('inp-banner-c2')?.addEventListener('input', (e) => {
+                selectedCosmeticBannerColor2 = e.target.value;
+                selectedCosmeticBannerTheme = 'custom_gradient';
+                updateLiveCosmeticsPreview(cosmetics);
+            });
+            document.getElementById('btn-reset-banner-colors')?.addEventListener('click', () => {
+                selectedCosmeticBannerColor1 = null;
+                selectedCosmeticBannerColor2 = null;
+                if (selectedCosmeticBannerTheme === 'custom_gradient') selectedCosmeticBannerTheme = null;
+                renderCosmeticsModalOptions(cosmetics);
+            });
+        }
+    }
+
+    if (nickControls) {
+        const canNickColor = Boolean(unlocks.customNickColor);
+        const canNickGlow = Boolean(unlocks.customNickGlow);
+        const nColor = isValidHexColor(selectedCosmeticNickColor) ? selectedCosmeticNickColor : '#ff4081';
+        const nGlow = isValidHexColor(selectedCosmeticNickGlow) ? selectedCosmeticNickGlow : '#38bdf8';
+        const nickColorXp = unlocks.customNickColorXp || 540;
+        const nickGlowXp = unlocks.customNickGlowXp || 1400;
+
+        nickControls.innerHTML = `
+            <div class="cosmetic-control-card">
+                <div class="cosmetic-control-row">
+                    <div>
+                        <span class="cosmetic-control-label"><i class="fas fa-font"></i> Özel Nick Rengi</span>
+                        <p class="cosmetic-control-desc">Kullanıcı adın profil başlığında ve yaptığın tüm yorumlarda seçtiğin renkte görünür.</p>
+                    </div>
+                    ${canNickColor
+                        ? `<div class="cosmetic-picker-group">
+                                ${buildQuickSwatches(swatchPalette, selectedCosmeticNickColor, 'nc-swatch')}
+                                <input type="color" id="inp-nick-color" value="${escapeHtml(nColor)}">
+                                <button type="button" class="cosmetic-reset-btn" id="btn-reset-nick-color">Sıfırla</button>
+                           </div>`
+                        : `<span class="cosmetic-lock-pill"><i class="fas fa-lock"></i> Sv.${unlocks.customNickColorLevel || 6} (${formatNumber(nickColorXp)} XP) veya Yorum Ustası Sv.2 gerekir</span>`}
+                </div>
+            </div>
+            <div class="cosmetic-control-card">
+                <div class="cosmetic-control-row">
+                    <div>
+                        <span class="cosmetic-control-label"><i class="fas fa-bolt"></i> Nick Parıltısı (Neon Aura)</span>
+                        <p class="cosmetic-control-desc">Kullanıcı adının etrafına profilinde ve yorumlarda parlayan neon ışık ekler.</p>
+                    </div>
+                    ${canNickGlow
+                        ? `<div class="cosmetic-picker-group">
+                                ${buildQuickSwatches(swatchPalette, selectedCosmeticNickGlow, 'ng-swatch')}
+                                <input type="color" id="inp-nick-glow" value="${escapeHtml(nGlow)}">
+                                <button type="button" class="cosmetic-reset-btn" id="btn-reset-nick-glow">Sıfırla</button>
+                           </div>`
+                        : `<span class="cosmetic-lock-pill"><i class="fas fa-lock"></i> Sv.${unlocks.customNickGlowLevel || 9} (${formatNumber(nickGlowXp)} XP) veya Sevilen Üye Sv.3 gerekir</span>`}
+                </div>
+            </div>
+        `;
+        if (canNickColor) {
+            nickControls.querySelectorAll('[data-nc-swatch]').forEach(dot => {
+                dot.addEventListener('click', () => {
+                    selectedCosmeticNickColor = dot.dataset.ncSwatch;
+                    renderCosmeticsModalOptions(cosmetics);
+                });
+            });
+            document.getElementById('inp-nick-color')?.addEventListener('input', (e) => {
+                selectedCosmeticNickColor = e.target.value;
+                updateLiveCosmeticsPreview(cosmetics);
+            });
+            document.getElementById('btn-reset-nick-color')?.addEventListener('click', () => {
+                selectedCosmeticNickColor = null;
+                renderCosmeticsModalOptions(cosmetics);
+            });
+        }
+        if (canNickGlow) {
+            nickControls.querySelectorAll('[data-ng-swatch]').forEach(dot => {
+                dot.addEventListener('click', () => {
+                    selectedCosmeticNickGlow = dot.dataset.ngSwatch;
+                    renderCosmeticsModalOptions(cosmetics);
+                });
+            });
+            document.getElementById('inp-nick-glow')?.addEventListener('input', (e) => {
+                selectedCosmeticNickGlow = e.target.value;
+                updateLiveCosmeticsPreview(cosmetics);
+            });
+            document.getElementById('btn-reset-nick-glow')?.addEventListener('click', () => {
+                selectedCosmeticNickGlow = null;
+                renderCosmeticsModalOptions(cosmetics);
+            });
+        }
+    }
+
     if (titlesGrid) {
         const noneTitleBtn = `
             <button type="button" class="cosmetic-title-option ${!selectedCosmeticTitle ? 'is-selected' : ''}" data-title-code="">
-                <i class="fas fa-ban"></i> Unvan Yok
+                <div class="cosmetic-title-top">
+                    <span class="cosmetic-title-top-left"><i class="fas fa-ban"></i> Unvan Yok</span>
+                </div>
+                <span class="cosmetic-opt-req is-unlocked">Varsayılan</span>
             </button>
         `;
         const titleBtns = titles.map(t => `
             <button type="button"
                 class="cosmetic-title-option ${selectedCosmeticTitle === t.code ? 'is-selected' : ''} ${!t.unlocked ? 'is-locked' : ''}"
-                style="--title-color: ${escapeHtml(t.colorHex || '#1ed760')}"
+                style="--title-color: ${escapeHtml(t.colorHex || '#ff4081')}"
                 data-title-code="${escapeHtml(t.code)}"
                 title="${escapeHtml(t.unlocked ? t.name : t.requirementLabel)}"
                 ${!t.unlocked ? 'disabled' : ''}>
-                <i class="fas ${t.unlocked ? 'fa-tag' : 'fa-lock'}"></i>
-                <span>${escapeHtml(t.name)}</span>
+                <div class="cosmetic-title-top">
+                    <span class="cosmetic-title-top-left">
+                        <span class="cosmetic-title-dot"></span>
+                        <span>${escapeHtml(t.name)}</span>
+                    </span>
+                    <i class="fas ${t.unlocked ? (selectedCosmeticTitle === t.code ? 'fa-check-circle' : 'fa-tag') : 'fa-lock'}"></i>
+                </div>
+                <span class="cosmetic-opt-req ${t.unlocked ? 'is-unlocked' : ''}">
+                    ${t.unlocked ? 'Açık' : escapeHtml(t.requirementLabel)}
+                </span>
             </button>
         `).join('');
         titlesGrid.innerHTML = noneTitleBtn + titleBtns;
@@ -1543,6 +1989,8 @@ function renderCosmeticsModalOptions(cosmetics) {
             });
         });
     }
+
+    updateLiveCosmeticsPreview(cosmetics);
 }
 
 /* --- Follow List Modal & Social Feed --- */
