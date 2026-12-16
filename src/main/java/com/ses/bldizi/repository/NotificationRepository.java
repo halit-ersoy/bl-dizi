@@ -90,6 +90,7 @@ public class NotificationRepository {
                             OR EXISTS (SELECT 1 FROM Movie M WHERE M.ID = N.ContentID AND (M.MovieType IN ('BL', 'GL') OR M.isBl = 1))
                             OR EXISTS (SELECT 1 FROM Episode E JOIN Series S ON S.ID = E.SeriesId WHERE E.ID = N.ContentID AND (S.SeriesType IN ('BL', 'GL') OR S.isBl = 1 OR EXISTS (SELECT 1 FROM SeriesCategories SC WHERE SC.SeriesID = S.ID AND SC.CategoryID IN (52, 63))))
                             OR EXISTS (SELECT 1 FROM Series S WHERE S.ID = N.ContentID AND (S.SeriesType IN ('BL', 'GL') OR S.isBl = 1 OR EXISTS (SELECT 1 FROM SeriesCategories SC WHERE SC.SeriesID = S.ID AND SC.CategoryID IN (52, 63))))
+                            OR EXISTS (SELECT 1 FROM Upcoming U WHERE U.ID = N.ContentID AND U.isBl = 1)
                         ))
                       )
                     ORDER BY N.CreatedAt DESC
@@ -150,6 +151,7 @@ public class NotificationRepository {
                             OR EXISTS (SELECT 1 FROM Movie M WHERE M.ID = N.ContentID AND (M.MovieType IN ('BL', 'GL') OR M.isBl = 1))
                             OR EXISTS (SELECT 1 FROM Episode E JOIN Series S ON S.ID = E.SeriesId WHERE E.ID = N.ContentID AND (S.SeriesType IN ('BL', 'GL') OR S.isBl = 1 OR EXISTS (SELECT 1 FROM SeriesCategories SC WHERE SC.SeriesID = S.ID AND SC.CategoryID IN (52, 63))))
                             OR EXISTS (SELECT 1 FROM Series S WHERE S.ID = N.ContentID AND (S.SeriesType IN ('BL', 'GL') OR S.isBl = 1 OR EXISTS (SELECT 1 FROM SeriesCategories SC WHERE SC.SeriesID = S.ID AND SC.CategoryID IN (52, 63))))
+                            OR EXISTS (SELECT 1 FROM Upcoming U WHERE U.ID = N.ContentID AND U.isBl = 1)
                         ))
                       )
                 """;

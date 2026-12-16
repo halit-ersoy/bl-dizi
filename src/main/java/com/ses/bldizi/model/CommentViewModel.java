@@ -171,4 +171,41 @@ public class CommentViewModel {
     public void setBadges(List<Map<String, Object>> badges) {
         this.badges = badges;
     }
+
+    private String moderationStatus;
+    private String moderationReason;
+    private String aiNote;
+    private Double moderationConfidence;
+
+    public String getModerationStatus() {
+        return moderationStatus;
+    }
+
+    public void setModerationStatus(String moderationStatus) {
+        this.moderationStatus = moderationStatus;
+    }
+
+    public String getModerationReason() {
+        return moderationReason;
+    }
+
+    public void setModerationReason(String moderationReason) {
+        this.moderationReason = moderationReason;
+    }
+
+    public String getAiNote() {
+        return aiNote;
+    }
+
+    public void setAiNote(String aiNote) {
+        this.aiNote = aiNote;
+    }
+
+    public Double getModerationConfidence() {
+        return moderationConfidence;
+    }
+
+    public void setModerationConfidence(Double moderationConfidence) {
+        this.moderationConfidence = moderationConfidence;
+    }
 }

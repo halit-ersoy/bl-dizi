@@ -5,6 +5,7 @@ import com.ses.bldizi.repository.BadgeRepository;
 import com.ses.bldizi.repository.CommentRepository;
 import com.ses.bldizi.repository.PersonRepository;
 import com.ses.bldizi.service.BadgeService;
+import com.ses.bldizi.service.CommentModerationService;
 import com.ses.bldizi.service.NotificationService;
 import com.ses.bldizi.service.WebPushService;
 import jakarta.servlet.http.Cookie;
@@ -33,6 +34,7 @@ public class CommentController {
     private final BadgeService badgeService;
     private final BadgeRepository badgeRepository;
     private final PersonRepository personRepository;
+    private final CommentModerationService commentModerationService;
 
     public CommentController(CommentRepository commentRepository,
                              NotificationService notificationService,
@@ -41,6 +43,19 @@ public class CommentController {
                              BadgeService badgeService,
                              BadgeRepository badgeRepository,
                              PersonRepository personRepository) {
+        this(commentRepository, notificationService, messagingTemplate, webPushService,
+                badgeService, badgeRepository, personRepository, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public CommentController(CommentRepository commentRepository,
+                             NotificationService notificationService,
+                             SimpMessagingTemplate messagingTemplate,
+                             WebPushService webPushService,
+                             BadgeService badgeService,
+                             BadgeRepository badgeRepository,
+                             PersonRepository personRepository,
+                             CommentModerationService commentModerationService) {
         this.webPushService = webPushService;
         this.commentRepository = commentRepository;
         this.notificationService = notificationService;
@@ -48,6 +63,7 @@ public class CommentController {
         this.badgeService = badgeService;
         this.badgeRepository = badgeRepository;
         this.personRepository = personRepository;
+        this.commentModerationService = commentModerationService;
     }
 
     private String resolveCookie(String cookie, HttpServletRequest request) {
@@ -126,10 +142,21 @@ public class CommentController {
         }
 
         try {
-            commentRepository.addComment(id, token, text, spoiler, parentId);
+            UUID uid = personRepository.findUserIdByCookie(token);
+            boolean approvedImmediately = false;
+            if (commentModerationService != null) {
+                CommentModerationService.PreFilterResult pre = commentModerationService.evaluatePreFilter(uid, text);
+                approvedImmediately = pre.approved();
+                commentRepository.addCommentWithModeration(
+                        id, token, text, spoiler, parentId,
+                        pre.approved(), pre.status(), pre.reason(), pre.note(), pre.confidence());
+            } else {
+                commentRepository.addComment(id, token, text, spoiler, parentId);
+            }
 
-            // If this is a reply to another comment, notify the original author
-            if (parentId != null) {
+            // If this is a reply to another comment and already approved (e.g. staff), notify now;
+            // pending comments will trigger notifications when approved by Gemini or Admin.
+            if (parentId != null && approvedImmediately) {
                 try {
                     Map<String, Object> replyData = commentRepository.getReplyNotificationData(parentId, token, id != null ? id.toString() : null);
                     if (replyData != null) {
@@ -180,8 +207,7 @@ public class CommentController {
                 }
             }
 
-            UUID uid = personRepository.findUserIdByCookie(token);
-            if (uid != null) badgeService.evaluateUserBadges(uid);
+            if (uid != null && approvedImmediately) badgeService.evaluateUserBadges(uid);
 
             return ResponseEntity.ok().build();
         } catch (RuntimeException e) {

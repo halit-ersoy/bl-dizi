@@ -17,6 +17,28 @@ public class CommentRepository {
 
     public CommentRepository(JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
+        ensureSchema();
+    }
+
+    private void ensureSchema() {
+        try {
+            ensureCommentColumn("ModerationStatus", "NVARCHAR(32) NULL");
+            ensureCommentColumn("ModerationReason", "NVARCHAR(64) NULL");
+            ensureCommentColumn("AiNote", "NVARCHAR(500) NULL");
+            ensureCommentColumn("ModerationConfidence", "FLOAT NULL");
+            ensureCommentColumn("ModeratedAt", "DATETIME2 NULL");
+            ensureCommentColumn("BldNotifyPending", "BIT NULL DEFAULT 0");
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void ensureCommentColumn(String columnName, String columnDefinition) {
+        Integer cnt = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'Comments' AND COLUMN_NAME = ?",
+                Integer.class, columnName);
+        if (cnt != null && cnt == 0) {
+            jdbcTemplate.execute("ALTER TABLE Comments ADD [" + columnName + "] " + columnDefinition);
+        }
     }
 
     public List<CommentViewModel> getComments(UUID contentId, String cookie) {
@@ -133,21 +155,85 @@ public class CommentRepository {
     }
 
     public void addComment(UUID contentId, String cookie, String text, boolean spoiler, UUID parentId) {
+        addCommentWithModeration(contentId, cookie, text, spoiler, parentId,
+                null, "PENDING_AI", "ANALYZING", null, null);
+    }
+
+    public UUID addCommentWithModeration(UUID contentId,
+                                         String cookie,
+                                         String text,
+                                         boolean spoiler,
+                                         UUID parentId,
+                                         Boolean forceApproved,
+                                         String moderationStatus,
+                                         String moderationReason,
+                                         String aiNote,
+                                         Double confidence) {
+        UUID newCommentId = UUID.randomUUID();
+        boolean approvedFlag = Boolean.TRUE.equals(forceApproved);
         String sql = """
-            INSERT INTO Comments (ContentId, UserId, Text, Spoiler, Nickname, ParentId, IsApproved, CreatedAt)
-            SELECT ?, ID, ?, ?, Nickname, ?, CASE WHEN Role IN ('ADMIN', 'SUPER_ADMIN', 'KURUCU', 'GELISTIRICI') THEN 1 ELSE 0 END, ?
+            INSERT INTO Comments (ID, ContentId, UserId, Text, Spoiler, Nickname, ParentId, IsApproved, CreatedAt,
+                                  ModerationStatus, ModerationReason, AiNote, ModerationConfidence, ModeratedAt)
+            SELECT ?, ?, ID, ?, ?, Nickname, ?,
+            CASE
+                WHEN ? = 1 THEN 1
+                WHEN Role IN ('ADMIN', 'SUPER_ADMIN', 'KURUCU', 'GELISTIRICI') THEN 1
+                ELSE 0
+            END,
+            ?,
+            CASE
+                WHEN Role IN ('ADMIN', 'SUPER_ADMIN', 'KURUCU', 'GELISTIRICI') THEN 'AUTO_APPROVED'
+                ELSE ?
+            END,
+            CASE
+                WHEN Role IN ('ADMIN', 'SUPER_ADMIN', 'KURUCU', 'GELISTIRICI') THEN 'TRUSTED_STAFF'
+                ELSE ?
+            END,
+            CASE
+                WHEN Role IN ('ADMIN', 'SUPER_ADMIN', 'KURUCU', 'GELISTIRICI') THEN N'Yetkili hesap yorumu otomatik onaylandı.'
+                ELSE ?
+            END,
+            CASE
+                WHEN Role IN ('ADMIN', 'SUPER_ADMIN', 'KURUCU', 'GELISTIRICI') THEN 1.0
+                ELSE ?
+            END,
+            CASE
+                WHEN Role IN ('ADMIN', 'SUPER_ADMIN', 'KURUCU', 'GELISTIRICI') OR ? = 1 OR ? = 'PENDING_REVIEW' THEN GETUTCDATE()
+                ELSE NULL
+            END
             FROM Person WHERE ID = [dbo].[ResolveUserIdByCookie](TRY_CAST(? AS UNIQUEIDENTIFIER)) AND isBanned = 0
         """;
         int affected = jdbcTemplate.update(sql,
+                newCommentId.toString(),
                 contentId.toString(),
                 text,
                 spoiler,
                 parentId != null ? parentId.toString() : null,
+                approvedFlag ? 1 : 0,
                 java.sql.Timestamp.from(Instant.now()),
+                moderationStatus,
+                moderationReason,
+                aiNote,
+                confidence,
+                approvedFlag ? 1 : 0,
+                moderationStatus,
                 cookie);
 
         if (affected == 0) {
             throw new RuntimeException("Unauthorized or Banned");
+        }
+        return newCommentId;
+    }
+
+    public boolean isCommentApproved(UUID commentId) {
+        if (commentId == null) return false;
+        try {
+            Integer val = jdbcTemplate.queryForObject(
+                    "SELECT CASE WHEN IsApproved = 1 THEN 1 ELSE 0 END FROM Comments WHERE ID = ?",
+                    Integer.class, commentId.toString());
+            return val != null && val == 1;
+        } catch (Exception e) {
+            return false;
         }
     }
 
@@ -278,6 +364,29 @@ public class CommentRepository {
                 vm.setVerified(rs.getBoolean("isVerified"));
             } catch (SQLException e) {
                 vm.setVerified(false);
+            }
+
+            try {
+                vm.setModerationStatus(rs.getString("ModerationStatus"));
+            } catch (SQLException ignored) {
+            }
+
+            try {
+                vm.setModerationReason(rs.getString("ModerationReason"));
+            } catch (SQLException ignored) {
+            }
+
+            try {
+                vm.setAiNote(rs.getString("AiNote"));
+            } catch (SQLException ignored) {
+            }
+
+            try {
+                Object confObj = rs.getObject("ModerationConfidence");
+                if (confObj instanceof Number n) {
+                    vm.setModerationConfidence(n.doubleValue());
+                }
+            } catch (SQLException ignored) {
             }
 
             String parentIdStr = rs.getString("ParentId");
