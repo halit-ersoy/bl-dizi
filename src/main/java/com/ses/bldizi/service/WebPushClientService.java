@@ -4,10 +4,13 @@ import com.ses.bldizi.config.WebPushConfig;
 import com.ses.bldizi.exception.PushPermanentException;
 import com.ses.bldizi.exception.PushSubscriptionExpiredException;
 import com.ses.bldizi.exception.PushTemporaryException;
+import nl.martijndwars.webpush.Encoding;
 import nl.martijndwars.webpush.Notification;
 import nl.martijndwars.webpush.PushService;
+import nl.martijndwars.webpush.Urgency;
 import com.ses.bldizi.model.PushSubscription;
 import org.apache.http.HttpResponse;
+import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -16,6 +19,7 @@ import java.net.InetAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
+import java.security.Security;
 import java.util.List;
 import java.util.Locale;
 
@@ -36,6 +40,9 @@ public class WebPushClientService {
 
     public WebPushClientService(WebPushConfig config) {
         this.config = config;
+        if (Security.getProvider(BouncyCastleProvider.PROVIDER_NAME) == null) {
+            Security.addProvider(new BouncyCastleProvider());
+        }
     }
 
     /**
@@ -129,15 +136,16 @@ public class WebPushClientService {
 
             byte[] payloadBytes = payloadJson != null ? payloadJson.getBytes(StandardCharsets.UTF_8) : new byte[0];
 
-            Notification notification = new Notification(
-                    endpoint,
-                    p256dh,
-                    auth,
-                    payloadBytes,
-                    Math.max(60, ttlSeconds)
-            );
+            Notification notification = Notification.builder()
+                    .endpoint(endpoint)
+                    .userPublicKey(p256dh)
+                    .userAuth(auth)
+                    .payload(payloadBytes)
+                    .ttl(Math.max(60, ttlSeconds))
+                    .urgency(Urgency.HIGH)
+                    .build();
 
-            HttpResponse response = pushService.send(notification);
+            HttpResponse response = pushService.send(notification, Encoding.AES128GCM);
             int statusCode = response.getStatusLine().getStatusCode();
 
             if (statusCode == 200 || statusCode == 201 || statusCode == 202) {

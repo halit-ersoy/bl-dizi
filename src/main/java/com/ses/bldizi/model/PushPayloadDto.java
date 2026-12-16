@@ -20,8 +20,8 @@ public class PushPayloadDto {
         this.body = body;
         this.url = url;
         this.tag = tag;
-        this.icon = "/favicon.svg";
-        this.badge = "/favicon.svg";
+        this.icon = "/elements/img/bldizi-logo-notif.png";
+        this.badge = "/elements/img/bldizi-logo-notif.png";
         this.timestamp = System.currentTimeMillis();
     }
 

@@ -201,6 +201,7 @@ async function resolveCanonicalNickname() {
             startRealtimeNotificationSync(canonical);
         }
         syncWebPushIfAllowed();
+        maybeShowPushOptInBanner();
     } catch (e) {
         console.debug('Canonical user check error:', e);
     }
@@ -219,6 +220,120 @@ async function syncWebPushIfAllowed() {
     } catch (e) {
         console.debug('WebPush auto-sync error:', e);
     }
+}
+
+function maybeShowPushOptInBanner() {
+    if (document.getElementById('bld-push-optin-banner')) return;
+    if (window.location.pathname.startsWith('/panel')) return;
+
+    const pref = localStorage.getItem('wdiNotificationsEnabled') ?? localStorage.getItem('bldiziNotificationsEnabled');
+    if (pref === 'false') return;
+
+    const dismissedAt = Number(localStorage.getItem('bldPushBannerDismissed') || '0');
+    if (dismissedAt && (Date.now() - dismissedAt) < 7 * 24 * 60 * 60 * 1000) return;
+
+    const ua = window.navigator.userAgent || '';
+    const isIos = /iPad|iPhone|iPod/.test(ua) && !window.MSStream;
+    const isStandalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+    const iosNeedsPwa = isIos && !isStandalone;
+
+    if (!iosNeedsPwa) {
+        if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
+        if (Notification.permission !== 'default') return;
+    }
+
+    setTimeout(() => {
+        if (document.getElementById('bld-push-optin-banner')) return;
+        if (!iosNeedsPwa && Notification.permission !== 'default') return;
+
+        const banner = document.createElement('div');
+        banner.id = 'bld-push-optin-banner';
+        banner.style.cssText = [
+            'position:fixed',
+            'bottom:20px',
+            'right:20px',
+            'z-index:2147483640',
+            'max-width:360px',
+            'width:calc(100vw - 32px)',
+            'background:rgba(16,14,20,0.96)',
+            'border:1px solid rgba(255,75,139,0.38)',
+            'border-radius:14px',
+            'padding:14px 16px',
+            'box-shadow:0 16px 40px rgba(0,0,0,0.65)',
+            'color:#fff',
+            'font-family:Poppins,Montserrat,sans-serif',
+            'backdrop-filter:blur(12px)',
+            '-webkit-backdrop-filter:blur(12px)'
+        ].join(';');
+
+        const title = document.createElement('div');
+        title.style.cssText = 'font-weight:600;font-size:0.92rem;color:#ff4b8b;margin-bottom:4px;display:flex;align-items:center;gap:8px;';
+        title.innerHTML = '<i class="fas fa-bell"></i> <span>Anlık Tarayıcı Bildirimleri</span>';
+
+        const desc = document.createElement('div');
+        desc.style.cssText = 'font-size:0.8rem;color:#cbd5e1;line-height:1.45;margin-bottom:12px;';
+        desc.textContent = iosNeedsPwa
+            ? 'iPhone/iPad üzerinde mesaj ve yanıt bildirimleri almak için Paylaş menüsünden "Ana Ekrana Ekle" seçeneğini kullanın.'
+            : 'Site kapalıyken bile yeni mesaj ve yorum yanıtlarını Chrome ve telefonunuzda anında alın.';
+
+        const actions = document.createElement('div');
+        actions.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;';
+
+        const dismissBtn = document.createElement('button');
+        dismissBtn.type = 'button';
+        dismissBtn.textContent = iosNeedsPwa ? 'Tamam' : 'Sonra';
+        dismissBtn.style.cssText = 'background:rgba(255,255,255,0.08);color:#cbd5e1;border:1px solid rgba(255,255,255,0.14);border-radius:8px;padding:7px 12px;font-size:0.78rem;cursor:pointer;';
+        dismissBtn.onclick = () => {
+            localStorage.setItem('bldPushBannerDismissed', String(Date.now()));
+            banner.remove();
+        };
+
+        actions.appendChild(dismissBtn);
+
+        if (!iosNeedsPwa) {
+            const enableBtn = document.createElement('button');
+            enableBtn.type = 'button';
+            enableBtn.textContent = 'Bildirimleri Aç';
+            enableBtn.style.cssText = 'background:#ff4b8b;color:#fff;font-weight:700;border:none;border-radius:8px;padding:7px 14px;font-size:0.78rem;cursor:pointer;';
+            enableBtn.onclick = async () => {
+                enableBtn.disabled = true;
+                enableBtn.textContent = 'Açılıyor...';
+                try {
+                    if (!window.WebPushManager) {
+                        await loadScriptOnce('/elements/webPushManager.js?v=20261216-4', () => !!window.WebPushManager);
+                    }
+                    const res = window.WebPushManager ? await window.WebPushManager.subscribe() : { success: false };
+                    if (res && res.success) {
+                        localStorage.setItem('wdiNotificationsEnabled', 'true');
+                        localStorage.setItem('bldiziNotificationsEnabled', 'true');
+                        localStorage.removeItem('bldPushBannerDismissed');
+                        showBrowserNotification('Bildirimler Aktif!', {
+                            body: 'Artık site kapalıyken bile yeni mesaj ve yorum yanıtlarını alacaksınız.',
+                            icon: '/elements/img/bldizi-logo-notif.png',
+                            tag: 'bld-push-enabled',
+                            url: '/messages'
+                        });
+                        banner.remove();
+                    } else {
+                        desc.textContent = (res && res.reason === 'PERMISSION_DENIED')
+                            ? 'Bildirim izni tarayıcı tarafından reddedildi. Tarayıcı ayarlarından izin verebilirsiniz.'
+                            : 'Bildirim aboneliği başlatılamadı. HTTPS veya tarayıcı bildirim ayarlarını kontrol edin.';
+                        enableBtn.remove();
+                    }
+                } catch (err) {
+                    desc.textContent = 'Bildirim aboneliği sırasında bir hata oluştu.';
+                    enableBtn.disabled = false;
+                    enableBtn.textContent = 'Tekrar Dene';
+                }
+            };
+            actions.appendChild(enableBtn);
+        }
+
+        banner.appendChild(title);
+        banner.appendChild(desc);
+        banner.appendChild(actions);
+        document.body.appendChild(banner);
+    }, 2500);
 }
 
 function markReplySignatureHandled(title, body, commentId) {

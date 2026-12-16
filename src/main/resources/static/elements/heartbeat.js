@@ -19,7 +19,7 @@
         window.__wdiMessagingBootQueued = true;
         const bootNotifications = () => {
             if (window.__wdiMessagingManagerStarted) return;
-            import('/homepage/js/messagingManager.js?v=20261216-4')
+            import('/homepage/js/messagingManager.js?v=20261216-5')
                 .then((mod) => {
                     if (mod && typeof mod.initMessagingManager === 'function') {
                         mod.initMessagingManager();

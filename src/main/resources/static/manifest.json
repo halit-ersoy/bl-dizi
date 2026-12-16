@@ -1,0 +1,25 @@
+{
+  "name": "BLD - BL Dizi Platformu",
+  "short_name": "BLD",
+  "description": "En sevilen BL ve Asya dizileri platformu.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0d0b10",
+  "theme_color": "#ff4b8b",
+  "lang": "tr",
+  "icons": [
+    {
+      "src": "/elements/img/bldizi-logo-notif.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/elements/img/bldizi-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

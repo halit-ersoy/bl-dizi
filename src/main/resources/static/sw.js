@@ -78,7 +78,15 @@ self.addEventListener('push', (event) => {
                 }
             };
 
-            return self.registration.showNotification(title, options);
+            return self.registration.showNotification(title, options).catch(() => {
+                return self.registration.showNotification(title, {
+                    body: body,
+                    icon: defaultLogo,
+                    badge: defaultLogo,
+                    tag: tag,
+                    data: options.data
+                });
+            });
         })()
     );
 });

@@ -58,7 +58,7 @@ async function initSeriesPage() {
         }
         if (loadingScreen) {
             loadingScreen.classList.add('fade-out');
-            setTimeout(() => { loadingScreen.style.display = 'none'; }, 450);
+            setTimeout(() => { loadingScreen.style.display = 'none'; }, 800);
         }
     }
 }
