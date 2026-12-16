@@ -117,6 +117,42 @@ class CommentModerationServiceTest {
     }
 
     @Test
+    void batchModerationRetriesTransientErrorAndIncludesRelaxedSafetySettings() {
+        UUID cId = UUID.randomUUID();
+        UUID uId = UUID.randomUUID();
+
+        when(jdbcTemplate.update(contains("SET ModerationStatus = 'PENDING_AI'"))).thenReturn(0);
+        when(jdbcTemplate.update(contains("UPDATE TOP (10) Comments"), anyString())).thenReturn(1);
+        when(jdbcTemplate.queryForList(contains("WHERE c.ModerationStatus = ?"), anyString()))
+                .thenReturn(List.of(row(cId, uId, "Harika sahneydi!", false, 0)));
+
+        String okResponse = """
+                {
+                  "candidates": [{
+                    "content": {
+                      "parts": [{
+                        "text": "{\\"id\\":\\"%s\\",\\"action\\":\\"APPROVE\\",\\"category\\":\\"NORMAL\\",\\"confidence\\":0.94,\\"reason\\":\\"Dogal yorum.\\"}"
+                      }]
+                    }
+                  }]
+                }
+                """.formatted(cId);
+
+        when(restTemplate.postForObject(contains("gemini-3.5-flash-lite:generateContent"), any(), eq(String.class)))
+                .thenThrow(new RuntimeException("Temporary 503"))
+                .thenReturn(okResponse);
+
+        int processed = service.processPendingAiBatch();
+        assertEquals(1, processed);
+
+        verify(restTemplate, times(2)).postForObject(
+                contains("gemini-3.5-flash-lite:generateContent"),
+                argThat(req -> req != null && req.toString().contains("BLOCK_NONE")),
+                eq(String.class));
+        verify(jdbcTemplate).update(contains("ModerationStatus = 'AUTO_APPROVED'"), anyString(), eq(0.94), eq(cId.toString()));
+    }
+
+    @Test
     void pendingBldReplyNotificationDispatchesOnlyBldChannels() {
         UUID replyId = UUID.randomUUID();
         UUID replierId = UUID.randomUUID();

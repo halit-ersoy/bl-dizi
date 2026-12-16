@@ -129,8 +129,8 @@ public class CommentModerationService {
 
     private static RestTemplate createTimeoutRestTemplate() {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(3000);
-        factory.setReadTimeout(4500);
+        factory.setConnectTimeout(5000);
+        factory.setReadTimeout(20000);
         return new RestTemplate(factory);
     }
 
@@ -416,17 +416,25 @@ public class CommentModerationService {
         generationConfig.put("temperature", 0.1);
         generationConfig.put("response_mime_type", "application/json");
 
+        List<Map<String, String>> safetySettings = List.of(
+                Map.of("category", "HARM_CATEGORY_HARASSMENT", "threshold", "BLOCK_NONE"),
+                Map.of("category", "HARM_CATEGORY_HATE_SPEECH", "threshold", "BLOCK_NONE"),
+                Map.of("category", "HARM_CATEGORY_SEXUALLY_EXPLICIT", "threshold", "BLOCK_NONE"),
+                Map.of("category", "HARM_CATEGORY_DANGEROUS_CONTENT", "threshold", "BLOCK_NONE")
+        );
+
         Map<String, Object> requestBody = new HashMap<>();
         requestBody.put("system_instruction", Map.of("parts", List.of(Map.of("text", systemPrompt))));
         requestBody.put("contents", List.of(Map.of("parts", List.of(Map.of("text", userContent)))));
         requestBody.put("generationConfig", generationConfig);
+        requestBody.put("safetySettings", safetySettings);
 
         String url = "https://generativelanguage.googleapis.com/v1beta/models/" + effectiveModel + ":generateContent?key=" + effectiveKey;
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, headers);
 
-        String responseStr = restTemplate.postForObject(url, entity, String.class);
+        String responseStr = postWithRetry(url, entity);
         if (responseStr == null || responseStr.isBlank()) {
             throw new IllegalStateException("Empty Gemini response");
         }
@@ -459,6 +467,30 @@ public class CommentModerationService {
         return map;
     }
 
+    private String postWithRetry(String url, HttpEntity<Map<String, Object>> entity) throws Exception {
+        Exception lastException = null;
+        for (int attempt = 1; attempt <= 2; attempt++) {
+            try {
+                String res = restTemplate.postForObject(url, entity, String.class);
+                if (res != null && !res.isBlank()) {
+                    return res;
+                }
+                lastException = new IllegalStateException("Empty Gemini response");
+            } catch (Exception ex) {
+                lastException = ex;
+            }
+            if (attempt < 2) {
+                try {
+                    Thread.sleep(250);
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    throw lastException;
+                }
+            }
+        }
+        throw lastException;
+    }
+
     private String extractJsonArray(String text) {
         String cleaned = text == null ? "" : text.trim();
         if (cleaned.startsWith("```")) {
@@ -471,6 +503,11 @@ public class CommentModerationService {
         int end = cleaned.lastIndexOf(']');
         if (start >= 0 && end > start) {
             return cleaned.substring(start, end + 1);
+        }
+        int objStart = cleaned.indexOf('{');
+        int objEnd = cleaned.lastIndexOf('}');
+        if (objStart >= 0 && objEnd > objStart) {
+            return "[" + cleaned.substring(objStart, objEnd + 1) + "]";
         }
         return cleaned;
     }
