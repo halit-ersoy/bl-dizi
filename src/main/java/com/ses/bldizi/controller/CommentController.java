@@ -143,11 +143,12 @@ public class CommentController {
 
         try {
             UUID uid = personRepository.findUserIdByCookie(token);
+            UUID newCommentId = null;
             boolean approvedImmediately = false;
             if (commentModerationService != null) {
                 CommentModerationService.PreFilterResult pre = commentModerationService.evaluatePreFilter(uid, text);
                 approvedImmediately = pre.approved();
-                commentRepository.addCommentWithModeration(
+                newCommentId = commentRepository.addCommentWithModeration(
                         id, token, text, spoiler, parentId,
                         pre.approved(), pre.status(), pre.reason(), pre.note(), pre.confidence());
             } else {
@@ -187,6 +188,9 @@ public class CommentController {
                             // Send real-time WebSocket notification to author's channel
                             Map<String, Object> wsPayload = new HashMap<>();
                             wsPayload.put("type", "COMMENT_REPLY");
+                            if (newCommentId != null) {
+                                wsPayload.put("commentId", newCommentId.toString());
+                            }
                             wsPayload.put("title", title);
                             wsPayload.put("message", message);
                             wsPayload.put("replierNickname", replierNickname);
@@ -195,11 +199,12 @@ public class CommentController {
                             wsPayload.put("text", snippet);
                             wsPayload.put("url", "/" + contentSlug + "#comments");
 
-                                                        messagingTemplate.convertAndSend("/topic/notifications/" + parentNickname, wsPayload);
+                            messagingTemplate.convertAndSend("/topic/notifications/" + parentNickname, wsPayload);
 
                             // Send background Web Push notification if author has site closed
+                            String pushTag = "reply_" + (newCommentId != null ? newCommentId : System.currentTimeMillis());
                             webPushService.sendPushAsync(parentNickname, title, message,
-                                    "/" + contentSlug + "#comments", "reply_" + System.currentTimeMillis());
+                                    "/" + contentSlug + "#comments", pushTag);
                         }
                     }
                 } catch (Exception notifEx) {

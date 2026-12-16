@@ -593,6 +593,8 @@ async function initWebPushSettings() {
                     const res = await window.WebPushManager.unsubscribe();
                     if (!res.success) {
                         alert(res.message || 'Bildirim aboneliği kapatılırken bir hata oluştu.');
+                    } else {
+                        setNotificationPreference(false);
                     }
                 } finally {
                     isUpdating = false;
@@ -606,6 +608,8 @@ async function initWebPushSettings() {
                     const res = await window.WebPushManager.subscribe();
                     if (!res.success) {
                         alert(res.message || 'Bildirim izni alınamadı veya abonelik oluşturulamadı.');
+                    } else {
+                        setNotificationPreference(true);
                     }
                 } finally {
                     isUpdating = false;

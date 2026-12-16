@@ -11,46 +11,56 @@ export function initLogin() {
 
     // Kullanıcı giriş durumunu kontrol edip profil oluşturma
     async function checkAuthStatus() {
-        const authCookie = localStorage.getItem('wdiUserToken');
-        const userNickname = localStorage.getItem('wdiUserNickname');
+        let authCookie = localStorage.getItem('wdiUserToken');
+        let userNickname = localStorage.getItem('wdiUserNickname');
 
-        if (authCookie && userNickname) {
-            try {
-                const response = await fetch('/api/user/profile');
-                if (response.ok) {
-                    const data = await response.json();
+        try {
+            const response = await fetch('/api/user/profile', { credentials: 'include' });
+            if (response.ok) {
+                const data = await response.json();
 
-                    // IF user is found but banned, clear everything and logout
-                    if (data.isBanned) {
-                        await handleLogout();
-                        return;
-                    }
+                // IF user is found but banned, clear everything and logout
+                if (data.isBanned) {
+                    await handleLogout();
+                    return;
+                }
 
-                    const userId = data.id || data.ID || data.Id;
-                    const profileImgUrl = `/media/profile/${userId}?t=${new Date().getTime()}`;
-                    const initialLetter = userNickname.charAt(0).toUpperCase();
+                if (data.nickname && userNickname !== data.nickname) {
+                    userNickname = data.nickname;
+                    localStorage.setItem('wdiUserNickname', userNickname);
+                }
+                if (!authCookie && (data.cookie || data.Token || data.ID)) {
+                    localStorage.setItem('wdiUserToken', data.cookie || data.Token || data.ID);
+                }
 
-                    const profileSection = document.createElement('div');
-                    profileSection.className = 'profile-section';
-                    profileSection.innerHTML = `
-                        <button class="profile-btn" aria-label="Profil">
-                            <span class="profile-avatar" id="header-profile-avatar">${initialLetter}</span>
-                            <span class="profile-name">${userNickname}</span>
-                            <i class="fas fa-chevron-down"></i>
-                        </button>
-                        <div class="profile-dropdown">
-                            <a href="/profile"><i class="fas fa-user"></i> Profilim</a>
-                            <a href="/favorites"><i class="fas fa-heart"></i> Favorilerim</a>
-                            <a href="/settings"><i class="fas fa-cog"></i> Ayarlar</a>
-                            <a href="/requests"><i class="fas fa-film"></i> İçerik İstekleri</a>
-                            <a href="/history"><i class="fas fa-clock-rotate-left"></i> İzleme Geçmişi</a>
-                            <a href="#" id="feedback-open-btn"><i class="fas fa-comment-dots"></i> Geri Bildirim</a>
-                            <a href="#" id="logout-btn"><i class="fas fa-sign-out-alt"></i> Çıkış Yap</a>
-                        </div>
-                    `;
+                const userId = data.id || data.ID || data.Id;
+                const profileImgUrl = `/media/profile/${userId}?t=${new Date().getTime()}`;
+                const initialLetter = (userNickname || data.nickname || 'U').charAt(0).toUpperCase();
+
+                const profileSection = document.createElement('div');
+                profileSection.className = 'profile-section';
+                profileSection.innerHTML = `
+                    <button class="profile-btn" aria-label="Profil">
+                        <span class="profile-avatar" id="header-profile-avatar">${initialLetter}</span>
+                        <span class="profile-name">${userNickname || data.nickname}</span>
+                        <i class="fas fa-chevron-down"></i>
+                    </button>
+                    <div class="profile-dropdown">
+                        <a href="/profile"><i class="fas fa-user"></i> Profilim</a>
+                        <a href="/favorites"><i class="fas fa-heart"></i> Favorilerim</a>
+                        <a href="/settings"><i class="fas fa-cog"></i> Ayarlar</a>
+                        <a href="/requests"><i class="fas fa-film"></i> İçerik İstekleri</a>
+                        <a href="/history"><i class="fas fa-clock-rotate-left"></i> İzleme Geçmişi</a>
+                        <a href="#" id="feedback-open-btn"><i class="fas fa-comment-dots"></i> Geri Bildirim</a>
+                        <a href="#" id="logout-btn"><i class="fas fa-sign-out-alt"></i> Çıkış Yap</a>
+                    </div>
+                `;
+                if (loginBtn && loginBtn.parentNode) {
                     loginBtn.parentNode.replaceChild(profileSection, loginBtn);
+                }
 
-                    const avatarEl = document.getElementById('header-profile-avatar');
+                const avatarEl = document.getElementById('header-profile-avatar');
+                if (avatarEl) {
                     avatarEl.style.backgroundImage = `url('${profileImgUrl}')`;
                     avatarEl.style.backgroundSize = 'cover';
                     avatarEl.style.backgroundPosition = 'center';
@@ -69,41 +79,42 @@ export function initLogin() {
                         avatarEl.style.backgroundColor = ""; // Reset to CSS default 
                     };
                     imgTest.src = profileImgUrl;
+                }
 
-                    // Messaging icon visibility
-                    const messagesWrapper = document.getElementById('messages-wrapper');
-                    if (messagesWrapper) {
-                        const isMessagingEnabled = data.allowMessages === true || data.allowMessages === 1 || data.allowMessages === "true";
-                        messagesWrapper.style.display = isMessagingEnabled ? 'block' : 'none';
-                    }
+                // Messaging icon visibility
+                const messagesWrapper = document.getElementById('messages-wrapper');
+                if (messagesWrapper) {
+                    const isMessagingEnabled = data.allowMessages === true || data.allowMessages === 1 || data.allowMessages === "true";
+                    messagesWrapper.style.display = isMessagingEnabled ? 'block' : 'none';
+                }
 
-                    const profileBtn = profileSection.querySelector('.profile-btn');
-                    const dropdown = profileSection.querySelector('.profile-dropdown');
-                    if (profileBtn && dropdown) {
-                        profileBtn.addEventListener('click', () => {
-                            dropdown.classList.toggle('active');
-                        });
-                        document.addEventListener('click', (e) => {
-                            if (!profileBtn.contains(e.target) && !dropdown.contains(e.target)) {
-                                dropdown.classList.remove('active');
-                            }
-                        });
-                    }
+                const profileBtn = profileSection.querySelector('.profile-btn');
+                const dropdown = profileSection.querySelector('.profile-dropdown');
+                if (profileBtn && dropdown) {
+                    profileBtn.addEventListener('click', () => {
+                        dropdown.classList.toggle('active');
+                    });
+                    document.addEventListener('click', (e) => {
+                        if (!profileBtn.contains(e.target) && !dropdown.contains(e.target)) {
+                            dropdown.classList.remove('active');
+                        }
+                    });
+                }
 
-                    const logoutBtn = document.getElementById('logout-btn');
-                    if (logoutBtn) {
-                        logoutBtn.addEventListener('click', async (e) => {
-                            e.preventDefault();
-                            await handleLogout();
-                        });
-                    }
-                } else if (response.status === 401 || response.status === 404) {
-                    // Cookie invalid or not found in DB
+                const logoutBtn = document.getElementById('logout-btn');
+                if (logoutBtn) {
+                    logoutBtn.addEventListener('click', async (e) => {
+                        e.preventDefault();
+                        await handleLogout();
+                    });
+                }
+            } else if (response.status === 401 || response.status === 404) {
+                if (authCookie || userNickname) {
                     await handleLogout();
                 }
-            } catch (error) {
-                console.error('Auth verification failed:', error);
             }
+        } catch (error) {
+            console.error('Auth verification failed:', error);
         }
     }
 

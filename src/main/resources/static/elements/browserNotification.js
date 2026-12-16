@@ -52,6 +52,9 @@ export function showBrowserNotification(title, options = {}) {
     if (!('Notification' in window)) return null;
     if (Notification.permission !== 'granted') return null;
 
+    const pref = localStorage.getItem('wdiNotificationsEnabled') ?? localStorage.getItem('bldiziNotificationsEnabled');
+    if (pref === 'false') return null;
+
     const defaultLogo = '/elements/img/bldizi-logo-notif.png';
     const finalOptions = {
         icon: defaultLogo,
@@ -65,32 +68,41 @@ export function showBrowserNotification(title, options = {}) {
         ...options
     };
 
-    try {
-        const notif = new Notification(title, finalOptions);
-        notif.onclick = function (event) {
-            event.preventDefault();
-            try { window.focus(); } catch (err) {}
-            if (typeof options.onClick === 'function') {
-                options.onClick(event);
-            } else if (options.url) {
-                window.location.href = options.url;
-            }
-            notif.close();
-        };
-        return notif;
-    } catch (e) {
-        if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.getRegistration()
-                .then((reg) => {
-                    if (reg && typeof reg.showNotification === 'function') {
-                        return reg.showNotification(title, finalOptions);
-                    }
-                })
-                .catch((swErr) => console.debug('SW showNotification error:', swErr));
+    const showNativeFallback = () => {
+        try {
+            const notif = new Notification(title, finalOptions);
+            notif.onclick = function (event) {
+                event.preventDefault();
+                try { window.focus(); } catch (err) {}
+                if (typeof options.onClick === 'function') {
+                    options.onClick(event);
+                } else if (options.url) {
+                    window.location.href = options.url;
+                }
+                notif.close();
+            };
+            return notif;
+        } catch (e) {
+            console.debug('showBrowserNotification native error:', e);
+            return null;
         }
-        console.debug('showBrowserNotification error:', e);
+    };
+
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistration()
+            .then((reg) => {
+                if (reg && typeof reg.showNotification === 'function') {
+                    return reg.showNotification(title, finalOptions);
+                }
+                return showNativeFallback();
+            })
+            .catch(() => {
+                showNativeFallback();
+            });
         return null;
     }
+
+    return showNativeFallback();
 }
 
 export function checkAndPromptNotificationPermission() {}

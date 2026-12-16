@@ -632,6 +632,9 @@ public class CommentModerationService {
             if (messagingTemplate != null) {
                 Map<String, Object> wsPayload = new HashMap<>();
                 wsPayload.put("type", "COMMENT_REPLY");
+                if (candidate.id() != null) {
+                    wsPayload.put("commentId", candidate.id().toString());
+                }
                 wsPayload.put("title", title);
                 wsPayload.put("message", message);
                 wsPayload.put("replierNickname", candidate.nickname());
@@ -642,10 +645,13 @@ public class CommentModerationService {
                 messagingTemplate.convertAndSend("/topic/notifications/" + parentNickname, wsPayload);
             }
             if (webPushService != null) {
+                String pushTag = "reply_" + (candidate.id() != null ? candidate.id() : System.currentTimeMillis());
                 webPushService.sendPushAsync(parentNickname, title, message,
-                        "/" + contentSlug + "#comments", "reply_" + System.currentTimeMillis());
+                        "/" + contentSlug + "#comments", pushTag);
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ex) {
+            logger.warn("Deferred reply notification dispatch failed for reply {}: {}", candidate.id(), ex.getMessage());
+        }
     }
 
     private UUID parseUuid(Object raw) {
