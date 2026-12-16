@@ -13,7 +13,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     let videoId = null;
 
     if (pathSegments.length === 1 && pathSegments[0] !== 'watch') {
-        const slug = pathSegments[0];
+        let slug = pathSegments[0];
+        try { slug = decodeURIComponent(slug); } catch (_) {}
         try {
             const res = await fetch(`/api/video/resolve-slug?slug=${encodeURIComponent(slug)}`);
             if (res.ok) {

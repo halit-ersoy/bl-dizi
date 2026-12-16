@@ -1200,3 +1200,168 @@ footer {
         text-align: left;
     }
 }
+
+/* ==========================================================================
+   Cinema Loading Screen & Skeleton Shimmer States
+   ========================================================================== */
+
+#loading-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 2147483642;
+    background:
+        radial-gradient(circle at 50% 42%, rgba(var(--primary-rgb, 255, 75, 139), 0.14) 0%, rgba(12, 12, 16, 0.96) 54%, #060608 100%);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.45s;
+}
+
+#loading-screen.fade-out {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.loader-container {
+    position: relative;
+    width: 112px;
+    height: 112px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.loader-container::before {
+    content: "";
+    position: absolute;
+    inset: -14px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(var(--primary-rgb, 255, 75, 139), 0.22) 0%, transparent 70%);
+    animation: seriesLoaderHalo 2.2s ease-in-out infinite;
+}
+
+.loader-circle {
+    position: absolute;
+    inset: 0;
+    border: 3px solid rgba(255, 255, 255, 0.08);
+    border-top-color: var(--primary-color, #ff4b8b);
+    border-right-color: rgba(var(--primary-rgb, 255, 75, 139), 0.45);
+    border-radius: 50%;
+    box-shadow: 0 0 28px rgba(var(--primary-rgb, 255, 75, 139), 0.22);
+    animation: seriesLoaderSpin 0.95s cubic-bezier(0.55, 0.15, 0.45, 0.85) infinite;
+}
+
+.loader-circle::after {
+    content: "";
+    position: absolute;
+    inset: 10px;
+    border: 2px solid transparent;
+    border-bottom-color: rgba(var(--primary-rgb, 255, 75, 139), 0.55);
+    border-radius: 50%;
+    animation: seriesLoaderSpinReverse 1.5s linear infinite;
+}
+
+.loading-text {
+    position: relative;
+    z-index: 1;
+    font-family: 'Montserrat', sans-serif;
+    font-size: 1.45rem;
+    font-weight: 800;
+    letter-spacing: 3px;
+    color: var(--primary-color, #ff4b8b);
+    text-shadow: 0 0 18px rgba(var(--primary-rgb, 255, 75, 139), 0.55);
+    animation: seriesLoaderTextPulse 2s ease-in-out infinite;
+}
+
+.loader-status {
+    font-family: 'Montserrat', sans-serif;
+    font-size: 0.82rem;
+    font-weight: 600;
+    letter-spacing: 1.8px;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.72);
+    padding: 6px 16px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.loader-progress {
+    width: 190px;
+    height: 3px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+}
+
+.loader-progress-bar {
+    width: 45%;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, transparent, var(--primary-color, #ff4b8b), transparent);
+    animation: seriesLoaderBar 1.25s ease-in-out infinite;
+}
+
+.series-main.is-loading .series-poster-container {
+    background: linear-gradient(110deg, #14151a 25%, #1e2028 45%, #14151a 65%);
+    background-size: 200% 100%;
+    animation: seriesSkeletonShimmer 1.5s infinite linear;
+}
+
+.series-main.is-loading #series-poster {
+    opacity: 0;
+}
+
+.series-main.is-loading .series-title,
+.series-main.is-loading .series-summary-text,
+.series-main.is-loading .series-badge-row .series-pill,
+.series-main.is-loading .series-poster-badge,
+.series-main.is-loading .episodes-info-count {
+    color: transparent !important;
+    border-color: rgba(255, 255, 255, 0.05) !important;
+    background: linear-gradient(110deg, rgba(255, 255, 255, 0.04) 25%, rgba(var(--primary-rgb, 255, 75, 139), 0.1) 50%, rgba(255, 255, 255, 0.04) 75%) !important;
+    background-size: 200% 100% !important;
+    animation: seriesSkeletonShimmer 1.5s infinite linear;
+    border-radius: 10px;
+}
+
+.series-main.is-loading .series-badge-row .series-pill i,
+.series-main.is-loading .episodes-info-count i,
+.series-main.is-loading .series-poster-badge .status-dot {
+    opacity: 0;
+}
+
+@keyframes seriesLoaderSpin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+@keyframes seriesLoaderSpinReverse {
+    from { transform: rotate(360deg); }
+    to { transform: rotate(0deg); }
+}
+
+@keyframes seriesLoaderHalo {
+    0%, 100% { transform: scale(0.92); opacity: 0.55; }
+    50% { transform: scale(1.08); opacity: 1; }
+}
+
+@keyframes seriesLoaderTextPulse {
+    0%, 100% { opacity: 0.85; transform: scale(1); }
+    50% { opacity: 1; transform: scale(1.04); }
+}
+
+@keyframes seriesLoaderBar {
+    0% { transform: translateX(-110%); }
+    100% { transform: translateX(250%); }
+}
+
+@keyframes seriesSkeletonShimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}

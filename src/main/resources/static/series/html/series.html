@@ -21,7 +21,7 @@
     <link rel="stylesheet" href="/elements/scrool.css">
     <link rel="stylesheet" href="/elements/footer.css">
     <link rel="stylesheet" href="/watch/css/content-details.css">
-    <link rel="stylesheet" href="/series/css/series.css">
+    <link rel="stylesheet" href="/series/css/series.css?v=20261216">
     <script src="/homepage/js/devtools-protection.js"></script>
 
     <style>
@@ -129,7 +129,8 @@
             <div class="loader-circle"></div>
             <div class="loading-text">BLD</div>
         </div>
-        <div class="loader-status">Dizi detayları yükleniyor...</div>
+        <div class="loader-status">Dizi detayları hazırlanıyor...</div>
+        <div class="loader-progress"><div class="loader-progress-bar"></div></div>
     </div>
 
     <!-- Top Bar (Exact replica of Watch Screen) -->
@@ -144,7 +145,7 @@
     </header>
 
     <!-- Main Content Wrapper -->
-    <main class="series-main" id="series-main-container">
+    <main class="series-main is-loading" id="series-main-container">
 
         <!-- Hero Cinema Banner Section -->
         <section class="series-hero" id="series-hero">
@@ -158,7 +159,7 @@
                     <div class="series-poster-container">
                         <div class="poster-shine-layer"></div>
                         <span class="poster-quality-badge"><i class="fas fa-sparkles"></i> Full HD</span>
-                        <img id="series-poster" src="data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 450' fill='%23141418'%3E%3Crect width='100%25' height='100%25' fill='%23141418'/%3E%3Cg fill='%2322222a' opacity='0.8'%3E%3Ccircle cx='150' cy='180' r='48'/%3E%3Cpath d='M80 300c0-38 31-70 70-70s70 32 70 70v15H80v-15z'/%3E%3C/g%3E%3Ctext x='50%25' y='360' text-anchor='middle' fill='%23555566' font-family='sans-serif' font-weight='700' font-size='16'%3EWDI%3C/text%3E%3C/svg%3E" alt="Dizi Afişi" loading="eager">
+                        <img id="series-poster" src="data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 450' fill='%23141418'%3E%3Crect width='100%25' height='100%25' fill='%23141418'/%3E%3Cg fill='%2322222a' opacity='0.8'%3E%3Ccircle cx='150' cy='180' r='48'/%3E%3Cpath d='M80 300c0-38 31-70 70-70s70 32 70 70v15H80v-15z'/%3E%3C/g%3E%3Ctext x='50%25' y='360' text-anchor='middle' fill='%23555566' font-family='sans-serif' font-weight='700' font-size='16'%3EBLD%3C/text%3E%3C/svg%3E" alt="Dizi Afişi" loading="eager">
                         <div class="series-poster-badge" id="series-status-badge">
                             <span class="status-dot"></span>
                             <span id="series-status-text">Yükleniyor</span>
@@ -383,7 +384,7 @@
 
     <!-- Series JS -->
     <script src="/elements/heartbeat.js?v=20261216-4"></script>
-    <script src="/series/js/series.js?v=4"></script>
+    <script src="/series/js/series.js?v=20261216"></script>
 
     <!-- Ad Settings & Support Button Controller -->
     <script>

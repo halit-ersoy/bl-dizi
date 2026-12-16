@@ -6,8 +6,8 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 const defaultAvatarSvg = "data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22 width=%22100%22 height=%22100%22%3E%3Ccircle cx=%2250%22 cy=%2250%22 r=%2250%22 fill=%22%231b1c24%22/%3E%3Ccircle cx=%2250%22 cy=%2238%22 r=%2214%22 fill=%22%23505465%22/%3E%3Cpath d=%22M25 80c0-13.8 11.2-25 25-25s25 11.2 25 25v6H25v-6z%22 fill=%22%23505465%22/%3E%3C/svg%3E";
-const defaultPosterSvg = "data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 450' fill='%23141418'%3E%3Crect width='100%25' height='100%25' fill='%23141418'/%3E%3Cg fill='%23252530' opacity='0.8'%3E%3Ccircle cx='150' cy='180' r='48'/%3E%3Cpath d='M80 300c0-38 31-70 70-70s70 32 70 70v15H80v-15z'/%3E%3C/g%3E%3Ctext x='50%25' y='360' text-anchor='middle' fill='%23555566' font-family='Montserrat,sans-serif' font-weight='700' font-size='16' letter-spacing='2'%3EWDI%3C/text%3E%3C/svg%3E";
-const defaultEpisodeThumbSvg = "data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 360' fill='%23141418'%3E%3Crect width='100%25' height='100%25' fill='%23141418'/%3E%3Ccircle cx='320' cy='180' r='38' fill='%2322222a'/%3E%3Cpath d='M312 165l24 15-24 15z' fill='%2300ffa3'/%3E%3Ctext x='50%25' y='255' text-anchor='middle' fill='%23555566' font-family='Montserrat,sans-serif' font-weight='600' font-size='15'%3EBÖLÜM%3C/text%3E%3C/svg%3E";
+const defaultPosterSvg = "data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 450' fill='%23141418'%3E%3Crect width='100%25' height='100%25' fill='%23141418'/%3E%3Cg fill='%23252530' opacity='0.8'%3E%3Ccircle cx='150' cy='180' r='48'/%3E%3Cpath d='M80 300c0-38 31-70 70-70s70 32 70 70v15H80v-15z'/%3E%3C/g%3E%3Ctext x='50%25' y='360' text-anchor='middle' fill='%23555566' font-family='Montserrat,sans-serif' font-weight='700' font-size='16' letter-spacing='2'%3EBLD%3C/text%3E%3C/svg%3E";
+const defaultEpisodeThumbSvg = "data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 360' fill='%23141418'%3E%3Crect width='100%25' height='100%25' fill='%23141418'/%3E%3Ccircle cx='320' cy='180' r='38' fill='%2322222a'/%3E%3Cpath d='M312 165l24 15-24 15z' fill='%23ff4b8b'/%3E%3Ctext x='50%25' y='255' text-anchor='middle' fill='%23555566' font-family='Montserrat,sans-serif' font-weight='600' font-size='15'%3EBÖLÜM%3C/text%3E%3C/svg%3E";
 
 let currentSeriesData = null;
 let currentSelectedSeason = 1;
@@ -52,9 +52,13 @@ async function initSeriesPage() {
         console.error("Series Load Error:", err);
         showError("Dizi bilgileri yüklenirken bir sorun oluştu. Lütfen daha sonra tekrar deneyiniz.");
     } finally {
+        const mainContainer = document.getElementById('series-main-container');
+        if (mainContainer) {
+            mainContainer.classList.remove('is-loading');
+        }
         if (loadingScreen) {
-            loadingScreen.style.opacity = '0';
-            setTimeout(() => { loadingScreen.style.display = 'none'; }, 300);
+            loadingScreen.classList.add('fade-out');
+            setTimeout(() => { loadingScreen.style.display = 'none'; }, 450);
         }
     }
 }
@@ -167,14 +171,19 @@ async function fetchSeriesEpisodeStatuses(seriesId) {
     } catch (_) {}
 }
 
+function safeDecodeSlug(raw) {
+    if (!raw) return raw;
+    try { return decodeURIComponent(raw); } catch (_) { return raw; }
+}
+
 function extractSlugFromUrl() {
     const path = window.location.pathname.replace(/^\/|\/$/g, '');
     const segments = path.split('/');
     if (segments.length >= 2 && (segments[0] === 'series' || segments[0] === 'dizi' || segments[0] === 'program')) {
-        return segments[1];
+        return safeDecodeSlug(segments[1]);
     }
     if (segments.length === 1 && segments[0] !== '') {
-        return segments[0];
+        return safeDecodeSlug(segments[0]);
     }
     const params = new URLSearchParams(window.location.search);
     return params.get('slug') || params.get('id');

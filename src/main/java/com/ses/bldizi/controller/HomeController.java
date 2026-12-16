@@ -118,7 +118,7 @@ public class HomeController {
         return renderHtml("static/series/html/series.html");
     }
 
-    @GetMapping("/{slug:[a-zA-Z0-9-’']+}")
+    @GetMapping("/{slug:[\\p{L}0-9-'’→&_]+}")
     public ResponseEntity<Resource> watchPageBySlug(@PathVariable("slug") String slug) {
         // Check if slug or UUID is a Series -> serve dedicated series details page
         Map<String, Object> seriesMatch = seriesRepository.findSeriesBySlug(slug);
