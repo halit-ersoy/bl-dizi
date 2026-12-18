@@ -11,6 +11,7 @@
 
 /* 3) Hero */
 @import url('hero.css?v=2');
+@import url('hero-hockey.css?v=1');
 
 /* 4) Weekly Best */
 @import url('weekly-best.css');
