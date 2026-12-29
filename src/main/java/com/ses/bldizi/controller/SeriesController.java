@@ -7,20 +7,26 @@ import com.ses.bldizi.model.VideoViewModel;
 import com.ses.bldizi.repository.ActorRepository;
 import com.ses.bldizi.repository.SeriesRepository;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.*;
 
 @RestController
 @RequestMapping({"/api/series", "/api/soapoperas"})
+@SuppressWarnings({"SqlResolve", "SqlNoDataSourceInspection"})
 public class SeriesController {
 
     private final SeriesRepository seriesRepository;
     private final ActorRepository actorRepository;
+    private final JdbcTemplate jdbcTemplate;
 
-    public SeriesController(SeriesRepository seriesRepository, ActorRepository actorRepository) {
+    public SeriesController(SeriesRepository seriesRepository,
+                            ActorRepository actorRepository,
+                            JdbcTemplate jdbcTemplate) {
         this.seriesRepository = seriesRepository;
         this.actorRepository = actorRepository;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     @GetMapping("/recent")
@@ -126,6 +132,84 @@ public class SeriesController {
         }
 
         if (series == null) {
+            try {
+                List<Map<String, Object>> upcomings = jdbcTemplate.queryForList(
+                        "SELECT TOP 1 * FROM Upcoming WHERE (ID = TRY_CAST(? AS UNIQUEIDENTIFIER) OR Slug = ? OR Name = ? OR LOWER(REPLACE(REPLACE(Name, ' ', '-'), '''', '')) = ?) AND (isBl = 1 OR Genre IN ('BL', 'GL'))",
+                        identifier, identifier, identifier, identifier.toLowerCase());
+                if (!upcomings.isEmpty()) {
+                    Map<String, Object> u = upcomings.getFirst();
+                    Object refIdObj = u.get("ReferenceId");
+                    if (refIdObj != null) {
+                        try {
+                            UUID refId = UUID.fromString(refIdObj.toString());
+                            Map<String, Object> refSeries = seriesRepository.findSeriesDetails(refId);
+                            if (refSeries != null) {
+                                series = refSeries;
+                                uid = refId;
+                            } else {
+                                Map<String, Object> ep = seriesRepository.findEpisodeDetails(refId);
+                                if (ep != null && ep.get("SeriesId") != null) {
+                                    UUID parentSeriesId = UUID.fromString(ep.get("SeriesId").toString());
+                                    Map<String, Object> parentSeries = seriesRepository.findSeriesDetails(parentSeriesId);
+                                    if (parentSeries != null) {
+                                        series = parentSeries;
+                                        uid = parentSeriesId;
+                                    }
+                                }
+                            }
+                        } catch (Exception ignored) {}
+                    }
+                    if (series == null) {
+                        String uTitle = (String) u.get("name");
+                        if (uTitle != null && !uTitle.isBlank()) {
+                            try {
+                                String sId = jdbcTemplate.queryForObject(
+                                        "SELECT TOP 1 CAST(ID AS NVARCHAR(36)) FROM Series WHERE Name = ?",
+                                        String.class, uTitle);
+                                if (sId != null) {
+                                    UUID foundId = UUID.fromString(sId);
+                                    Map<String, Object> foundSeries = seriesRepository.findSeriesDetails(foundId);
+                                    if (foundSeries != null) {
+                                        series = foundSeries;
+                                        uid = foundId;
+                                    }
+                                }
+                            } catch (Exception ignored) {}
+                        }
+                    }
+                    if (series == null) {
+                        String upcomingIdStr = u.get("ID") != null ? u.get("ID").toString() : "";
+                        String uTitle = (String) u.get("name");
+                        String uSummary = (String) u.get("Summary");
+                        if (uSummary == null || uSummary.isBlank()) {
+                            uSummary = "Bu yapım çok yakında BLD platformunda yayınlanacaktır. Yayın tarihini ve geri sayımı takip edebilirsiniz.";
+                        }
+                        String uGenre = (String) u.get("Genre");
+                        Map<String, Object> response = new HashMap<>();
+                        response.put("id", upcomingIdStr);
+                        response.put("name", uTitle);
+                        response.put("title", uTitle);
+                        response.put("summary", uSummary);
+                        response.put("category", (uGenre != null && !uGenre.isBlank()) ? uGenre : "Dizi");
+                        response.put("language", u.get("Language"));
+                        response.put("country", u.get("Country"));
+                        response.put("seriesType", (uGenre != null && !uGenre.isBlank() && !uGenre.equalsIgnoreCase("Normal")) ? uGenre : "Dizi");
+                        response.put("finalStatus", 0);
+                        response.put("slug", (u.get("Slug") != null && !u.get("Slug").toString().isBlank()) ? u.get("Slug").toString() : upcomingIdStr);
+                        response.put("uploadDate", u.get("datetime"));
+                        response.put("totalEpisodes", 0);
+                        response.put("posterUrl", "/media/image/" + upcomingIdStr);
+                        response.put("backdropUrl", "/media/image/" + upcomingIdStr);
+                        response.put("episodes", Collections.emptyList());
+                        response.put("cast", Collections.emptyList());
+                        response.put("isUpcoming", true);
+                        return ResponseEntity.ok(response);
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+
+        if (series == null) {
             return ResponseEntity.notFound().build();
         }
 
@@ -152,9 +236,9 @@ public class SeriesController {
         response.put("cast", cast != null ? cast : Collections.emptyList());
 
         if (episodes != null && !episodes.isEmpty()) {
-            EpisodeViewModel firstEp = episodes.get(0);
+            EpisodeViewModel firstEp = episodes.getFirst();
             response.put("firstEpisodeUrl", (firstEp.getSlug() != null && !firstEp.getSlug().isBlank()) ? "/" + firstEp.getSlug() : "/" + firstEp.getId());
-            EpisodeViewModel lastEp = episodes.get(episodes.size() - 1);
+            EpisodeViewModel lastEp = episodes.getLast();
             response.put("lastEpisodeUrl", (lastEp.getSlug() != null && !lastEp.getSlug().isBlank()) ? "/" + lastEp.getSlug() : "/" + lastEp.getId());
         }
 

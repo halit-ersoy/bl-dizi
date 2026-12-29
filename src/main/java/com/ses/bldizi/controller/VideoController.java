@@ -235,8 +235,18 @@ public class VideoController {
                         genres = List.of(catStr.split(","));
                     }
                     if (linkedSeries.get("ID") != null) {
-                        cast = actorRepository.getCastForSeries(UUID.fromString(linkedSeries.get("ID").toString()));
+                        UUID lsId = UUID.fromString(linkedSeries.get("ID").toString());
+                        cast = actorRepository.getCastForSeries(lsId);
+                        response.put("seriesId", lsId.toString());
+                        response.put("totalEpisodes", seriesRepository.countEpisodesBySeriesId(lsId));
                     }
+                    if (linkedSeries.get("slug") != null && !linkedSeries.get("slug").toString().isBlank()) {
+                        response.put("seriesSlug", linkedSeries.get("slug").toString());
+                    }
+                    if (linkedSeries.get("name") != null) {
+                        response.put("seriesName", linkedSeries.get("name").toString());
+                    }
+                    response.put("seriesType", linkedSeries.get("SeriesType") != null ? linkedSeries.get("SeriesType") : "Dizi");
                 } else if (linkedMovie != null) {
                     if (plot == null || plot.isBlank()) plot = (String) linkedMovie.get("Summary");
                     if (year == null) year = linkedMovie.get("ReleaseYear");
@@ -280,6 +290,12 @@ public class VideoController {
                 response.put("language", language != null ? language : "");
                 response.put("duration", duration != null ? duration : "");
                 response.put("slug", slug != null ? slug : id.toString());
+                if (!isMovie && !response.containsKey("seriesId")) {
+                    response.put("seriesId", u.get("ID").toString());
+                    response.put("seriesSlug", (slug != null && !slug.isBlank()) ? slug : u.get("ID").toString());
+                    response.put("seriesName", title);
+                    response.put("seriesType", "Dizi");
+                }
                 response.put("genres", genres);
                 response.put("cast", cast);
 

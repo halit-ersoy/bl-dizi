@@ -695,9 +695,16 @@ function setupDetailsToggle(data) {
         }
 
         const rawSlug = data.seriesSlug || (data.type === 'series' ? data.slug : null);
-        const targetUrl = rawSlug 
-            ? `/${rawSlug.replace(/^\/+/, '')}` 
-            : (data.seriesId ? `/series/${data.seriesId}` : null);
+        let targetUrl = null;
+        if (data.isUpcoming) {
+            targetUrl = rawSlug
+                ? `/series/${encodeURIComponent(rawSlug.replace(/^\/+/, ''))}`
+                : ((data.seriesId || data.id) ? `/series/${encodeURIComponent(data.seriesId || data.id)}` : null);
+        } else {
+            targetUrl = rawSlug
+                ? `/${rawSlug.replace(/^\/+/, '')}`
+                : (data.seriesId ? `/series/${data.seriesId}` : null);
+        }
 
         if (targetUrl) {
             detailsToggle.setAttribute('title', `${label} sayfasına git`);
