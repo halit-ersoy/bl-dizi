@@ -220,12 +220,56 @@ public class TmdbService {
                 if (profilePath != null && !profilePath.isEmpty()) {
                     copy.put("profileUrl", getProfileUrl(profilePath));
                 }
+
+                // Check tr-TR for native Turkish biography
+                try {
+                    String urlTr = UriComponentsBuilder.fromHttpUrl(BASE_URL)
+                            .pathSegment("person", String.valueOf(personId))
+                            .queryParam("api_key", apiKey.trim())
+                            .queryParam("language", "tr-TR")
+                            .toUriString();
+                    Map<String, Object> respTr = restTemplate.getForObject(new URI(urlTr), Map.class);
+                    if (respTr != null && respTr.get("biography") != null) {
+                        String trBio = (String) respTr.get("biography");
+                        if (trBio != null && !trBio.trim().isEmpty()) {
+                            copy.put("biography", trBio.trim());
+                        }
+                    }
+                } catch (Exception ignored) {}
+
                 return copy;
             }
         } catch (Exception e) {
             System.err.println("TMDB Person Details Error (" + personId + "): " + e.getMessage());
         }
         return Collections.emptyMap();
+    }
+
+    @Cacheable(value = "tmdbSearchPerson", key = "#name", unless = "#result == null")
+    @SuppressWarnings("unchecked")
+    public Integer searchPersonId(String name) {
+        if (apiKey == null || apiKey.trim().isEmpty() || name == null || name.trim().isEmpty()) return null;
+        try {
+            String url = UriComponentsBuilder.fromHttpUrl(BASE_URL)
+                    .pathSegment("search", "person")
+                    .queryParam("api_key", apiKey.trim())
+                    .queryParam("query", name.trim())
+                    .toUriString();
+
+            Map<String, Object> resp = restTemplate.getForObject(new URI(url), Map.class);
+            if (resp != null && resp.containsKey("results")) {
+                List<Map<String, Object>> list = (List<Map<String, Object>>) resp.get("results");
+                if (list != null && !list.isEmpty()) {
+                    Object idObj = list.getFirst().get("id");
+                    if (idObj instanceof Number) {
+                        return ((Number) idObj).intValue();
+                    }
+                }
+            }
+        } catch (Exception e) {
+            System.err.println("TMDB Search Person Error (" + name + "): " + e.getMessage());
+        }
+        return null;
     }
 
     public String getPosterUrl(String posterPath) {

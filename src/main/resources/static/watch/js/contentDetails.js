@@ -267,9 +267,10 @@ async function loadContentDetails(id) {
                     member.setAttribute('title', `${actor.name || 'Oyuncu'} detaylarını görüntüle`);
 
                     // Attach click handler to open actor details modal
-                    if (actor.actorId) {
+                    const canOpenModal = actor.actorId || actor.name || actor.tmdbId || actor.tvmazeId;
+                    if (canOpenModal) {
                         const triggerModal = () => {
-                            openActorModal(actor.actorId, actor.name, actor.photoUrl, actor.characterName);
+                            openActorModal(actor.actorId, actor.name, actor.photoUrl, actor.characterName, actor.tmdbId, actor.tvmazeId);
                         };
                         member.addEventListener('click', triggerModal);
                         member.addEventListener('keydown', (e) => {
@@ -411,7 +412,7 @@ function getOrCreateActorModal() {
     return overlay;
 }
 
-async function openActorModal(actorId, fallbackName, fallbackPhoto, contextCharacter) {
+async function openActorModal(actorId, fallbackName, fallbackPhoto, contextCharacter, tmdbId, tvmazeId) {
     const overlay = getOrCreateActorModal();
     const modalBody = overlay.querySelector('#actorModalBody');
     const defaultAvatarSvg = "data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22 width=%22100%22 height=%22100%22%3E%3Ccircle cx=%2250%22 cy=%2250%22 r=%2250%22 fill=%22%231b1c24%22/%3E%3Ccircle cx=%2250%22 cy=%2238%22 r=%2214%22 fill=%22%23505465%22/%3E%3Cpath d=%22M25 80c0-13.8 11.2-25 25-25s25 11.2 25 25v6H25v-6z%22 fill=%22%23505465%22/%3E%3C/svg%3E";
@@ -442,7 +443,20 @@ async function openActorModal(actorId, fallbackName, fallbackPhoto, contextChara
     document.addEventListener('keydown', overlay._handleKeydown);
 
     try {
-        const res = await fetch(`/api/actor/${actorId}`);
+        const validActorId = actorId && actorId !== 'null' && actorId !== 'undefined' ? actorId : null;
+        let endpoint = '';
+        if (validActorId) {
+            endpoint = `/api/actor/${validActorId}`;
+        } else {
+            const params = new URLSearchParams();
+            if (fallbackName) params.append('name', fallbackName);
+            if (tmdbId) params.append('tmdbId', tmdbId);
+            if (tvmazeId) params.append('tvmazeId', tvmazeId);
+            if (fallbackPhoto) params.append('photoUrl', fallbackPhoto);
+            endpoint = `/api/actor/resolve?${params.toString()}`;
+        }
+
+        const res = await fetch(endpoint);
         if (!res.ok) {
             throw new Error('Actor info could not be retrieved');
         }

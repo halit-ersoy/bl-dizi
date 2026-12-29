@@ -9,6 +9,7 @@ import org.springframework.stereotype.Repository;
 import java.util.*;
 
 @Repository
+@SuppressWarnings({"SqlResolve", "SqlNoDataSourceInspection"})
 public class ActorRepository {
 
     private final JdbcTemplate jdbcTemplate;
@@ -75,8 +76,101 @@ public class ActorRepository {
             List<Actor> list = jdbcTemplate.query(
                     "SELECT ID, Name, PhotoUrl, RemotePhotoUrl, TmdbId, TvMazeId, Biography, Birthday, Deathday, PlaceOfBirth, KnownFor, Gender, CreatedAt FROM [dbo].[Actor] WHERE ID = ?",
                     actorRowMapper, actorId.toString());
-            return list.isEmpty() ? null : list.get(0);
+            return list.isEmpty() ? null : list.getFirst();
         } catch (Exception e) {
+            return null;
+        }
+    }
+
+    public void updateActorTmdbId(UUID actorId, int tmdbId) {
+        if (actorId == null || tmdbId <= 0) return;
+        try {
+            jdbcTemplate.update("UPDATE [dbo].[Actor] SET TmdbId = ? WHERE ID = ? AND (TmdbId IS NULL OR TmdbId <= 0)",
+                    tmdbId, actorId.toString());
+        } catch (Exception e) {
+            System.err.println("Failed to update TmdbId for actor " + actorId + ": " + e.getMessage());
+        }
+    }
+
+    public void updateActorDetails(UUID actorId, String biography, String birthday, String deathday, String placeOfBirth, String knownFor, Integer gender) {
+        if (actorId == null) return;
+        try {
+            jdbcTemplate.update(
+                    "UPDATE [dbo].[Actor] SET Biography = ?, Birthday = ?, Deathday = ?, PlaceOfBirth = ?, KnownFor = ?, Gender = ? WHERE ID = ?",
+                    biography, birthday, deathday, placeOfBirth, knownFor, gender, actorId.toString());
+        } catch (Exception e) {
+            System.err.println("Failed to update actor details in DB: " + e.getMessage());
+        }
+    }
+
+    public void updateActorName(UUID actorId, String name) {
+        if (actorId == null || name == null || name.trim().isEmpty()) return;
+        try {
+            jdbcTemplate.update("UPDATE [dbo].[Actor] SET Name = ? WHERE ID = ?", name.trim(), actorId.toString());
+        } catch (Exception e) {
+            System.err.println("Failed to update actor name in DB: " + e.getMessage());
+        }
+    }
+
+    public UUID findOrCreateActor(String name, String photoUrl, Integer tmdbId, Integer tvmazeId) {
+        String trimmedName = name != null ? name.trim() : "";
+        Actor existing = null;
+
+        if (tmdbId != null && tmdbId > 0) {
+            List<Actor> list = jdbcTemplate.query(
+                    "SELECT ID, Name, PhotoUrl, RemotePhotoUrl, TmdbId, TvMazeId, Biography, Birthday, Deathday, PlaceOfBirth, KnownFor, Gender, CreatedAt FROM [dbo].[Actor] WHERE TmdbId = ?",
+                    actorRowMapper, tmdbId);
+            if (!list.isEmpty()) existing = list.getFirst();
+        }
+
+        if (existing == null && tvmazeId != null && tvmazeId > 0) {
+            List<Actor> list = jdbcTemplate.query(
+                    "SELECT ID, Name, PhotoUrl, RemotePhotoUrl, TmdbId, TvMazeId, Biography, Birthday, Deathday, PlaceOfBirth, KnownFor, Gender, CreatedAt FROM [dbo].[Actor] WHERE TvMazeId = ?",
+                    actorRowMapper, tvmazeId);
+            if (!list.isEmpty()) existing = list.getFirst();
+        }
+
+        if (existing == null && !trimmedName.isEmpty()) {
+            List<Actor> list = jdbcTemplate.query(
+                    "SELECT ID, Name, PhotoUrl, RemotePhotoUrl, TmdbId, TvMazeId, Biography, Birthday, Deathday, PlaceOfBirth, KnownFor, Gender, CreatedAt FROM [dbo].[Actor] WHERE LOWER(LTRIM(RTRIM(Name))) = LOWER(?)",
+                    actorRowMapper, trimmedName);
+            if (!list.isEmpty()) existing = list.getFirst();
+        }
+
+        if (existing != null) {
+            if (tmdbId != null && tmdbId > 0 && (existing.getTmdbId() == null || existing.getTmdbId() <= 0)) {
+                updateActorTmdbId(existing.getId(), tmdbId);
+            }
+            if (tvmazeId != null && tvmazeId > 0 && (existing.getTvmazeId() == null || existing.getTvmazeId() <= 0)) {
+                try {
+                    jdbcTemplate.update("UPDATE [dbo].[Actor] SET TvMazeId = ? WHERE ID = ? AND (TvMazeId IS NULL OR TvMazeId <= 0)",
+                            tvmazeId, existing.getId().toString());
+                } catch (Exception ignored) {}
+            }
+            if (photoUrl != null && !photoUrl.isBlank() && (existing.getRemotePhotoUrl() == null || existing.getRemotePhotoUrl().isBlank())
+                    && (photoUrl.startsWith("http://") || photoUrl.startsWith("https://"))) {
+                try {
+                    jdbcTemplate.update("UPDATE [dbo].[Actor] SET RemotePhotoUrl = ? WHERE ID = ?",
+                            photoUrl.trim(), existing.getId().toString());
+                } catch (Exception ignored) {}
+            }
+            return existing.getId();
+        }
+
+        if (trimmedName.isEmpty()) {
+            return null;
+        }
+
+        UUID newId = UUID.randomUUID();
+        String remotePhoto = (photoUrl != null && (photoUrl.startsWith("http://") || photoUrl.startsWith("https://")))
+                ? photoUrl.trim() : null;
+        try {
+            jdbcTemplate.update(
+                    "INSERT INTO [dbo].[Actor] (ID, Name, PhotoUrl, RemotePhotoUrl, TmdbId, TvMazeId) VALUES (?, ?, ?, ?, ?, ?)",
+                    newId.toString(), trimmedName, remotePhoto, remotePhoto, tmdbId, tvmazeId);
+            return newId;
+        } catch (Exception e) {
+            System.err.println("Failed to insert actor '" + trimmedName + "': " + e.getMessage());
             return null;
         }
     }
