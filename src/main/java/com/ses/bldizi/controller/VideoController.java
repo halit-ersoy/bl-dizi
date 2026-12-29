@@ -5,6 +5,7 @@ import com.ses.bldizi.repository.ActorRepository;
 import com.ses.bldizi.repository.MovieRepository;
 import com.ses.bldizi.repository.SeriesRepository;
 import com.ses.bldizi.service.SystemSettingService;
+import com.ses.bldizi.service.UpcomingMetadataService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import jakarta.annotation.PostConstruct;
@@ -22,17 +23,20 @@ public class VideoController {
     private final ActorRepository actorRepository;
     private final JdbcTemplate jdbcTemplate;
     private final SystemSettingService systemSettingService;
+    private final UpcomingMetadataService upcomingMetadataService;
 
     public VideoController(SeriesRepository seriesRepository,
                            MovieRepository movieRepository,
                            ActorRepository actorRepository,
                            JdbcTemplate jdbcTemplate,
-                           SystemSettingService systemSettingService) {
+                           SystemSettingService systemSettingService,
+                           UpcomingMetadataService upcomingMetadataService) {
         this.seriesRepository = seriesRepository;
         this.movieRepository = movieRepository;
         this.actorRepository = actorRepository;
         this.jdbcTemplate = jdbcTemplate;
         this.systemSettingService = systemSettingService;
+        this.upcomingMetadataService = upcomingMetadataService;
     }
 
     @PostConstruct
@@ -193,7 +197,7 @@ public class VideoController {
                 String duration = (String) u.get("Duration");
                 String slug = (String) u.get("Slug");
                 List<String> genres = new ArrayList<>();
-                List<CastMemberDto> cast = Collections.emptyList();
+                List<CastMemberDto> cast = upcomingMetadataService.parseCastData(u.get("CastData"));
 
                 Map<String, Object> linkedSeries = null;
                 Map<String, Object> linkedMovie = null;
@@ -265,6 +269,14 @@ public class VideoController {
                         cast = actorRepository.getCastForMovie(UUID.fromString(linkedMovie.get("ID").toString()));
                     }
                 }
+
+                UpcomingMetadataService.UpcomingMetadata enriched = upcomingMetadataService.enrichAndPersist(
+                        u.get("ID").toString(), title, isMovie, plot, year, country, language, cast);
+                plot = enriched.summary();
+                year = enriched.year();
+                country = enriched.country();
+                language = enriched.language();
+                cast = enriched.cast();
 
                 if (plot == null || plot.isBlank()) {
                     plot = "Bu yapım çok yakında BLD platformunda yayınlanacaktır. Yayın tarihini ve geri sayımı takip edebilirsiniz.";

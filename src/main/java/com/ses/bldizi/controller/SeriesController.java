@@ -6,6 +6,7 @@ import com.ses.bldizi.model.PageResponse;
 import com.ses.bldizi.model.VideoViewModel;
 import com.ses.bldizi.repository.ActorRepository;
 import com.ses.bldizi.repository.SeriesRepository;
+import com.ses.bldizi.service.UpcomingMetadataService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
@@ -19,13 +20,16 @@ public class SeriesController {
 
     private final SeriesRepository seriesRepository;
     private final ActorRepository actorRepository;
+    private final UpcomingMetadataService upcomingMetadataService;
     private final JdbcTemplate jdbcTemplate;
 
     public SeriesController(SeriesRepository seriesRepository,
                             ActorRepository actorRepository,
+                            UpcomingMetadataService upcomingMetadataService,
                             JdbcTemplate jdbcTemplate) {
         this.seriesRepository = seriesRepository;
         this.actorRepository = actorRepository;
+        this.upcomingMetadataService = upcomingMetadataService;
         this.jdbcTemplate = jdbcTemplate;
     }
 
@@ -181,6 +185,17 @@ public class SeriesController {
                         String upcomingIdStr = u.get("ID") != null ? u.get("ID").toString() : "";
                         String uTitle = (String) u.get("name");
                         String uSummary = (String) u.get("Summary");
+                        String uCountry = (String) u.get("Country");
+                        String uLanguage = (String) u.get("Language");
+                        List<CastMemberDto> uCast = upcomingMetadataService.parseCastData(u.get("CastData"));
+
+                        UpcomingMetadataService.UpcomingMetadata enriched = upcomingMetadataService.enrichAndPersist(
+                                upcomingIdStr, uTitle, false, uSummary, u.get("ReleaseYear"), uCountry, uLanguage, uCast);
+                        uSummary = enriched.summary();
+                        uCountry = enriched.country();
+                        uLanguage = enriched.language();
+                        uCast = enriched.cast();
+
                         if (uSummary == null || uSummary.isBlank()) {
                             uSummary = "Bu yapım çok yakında BLD platformunda yayınlanacaktır. Yayın tarihini ve geri sayımı takip edebilirsiniz.";
                         }
@@ -191,8 +206,8 @@ public class SeriesController {
                         response.put("title", uTitle);
                         response.put("summary", uSummary);
                         response.put("category", (uGenre != null && !uGenre.isBlank()) ? uGenre : "Dizi");
-                        response.put("language", u.get("Language"));
-                        response.put("country", u.get("Country"));
+                        response.put("language", uLanguage);
+                        response.put("country", uCountry);
                         response.put("seriesType", (uGenre != null && !uGenre.isBlank() && !uGenre.equalsIgnoreCase("Normal")) ? uGenre : "Dizi");
                         response.put("finalStatus", 0);
                         response.put("slug", (u.get("Slug") != null && !u.get("Slug").toString().isBlank()) ? u.get("Slug").toString() : upcomingIdStr);
@@ -201,7 +216,7 @@ public class SeriesController {
                         response.put("posterUrl", "/media/image/" + upcomingIdStr);
                         response.put("backdropUrl", "/media/image/" + upcomingIdStr);
                         response.put("episodes", Collections.emptyList());
-                        response.put("cast", Collections.emptyList());
+                        response.put("cast", uCast != null ? uCast : Collections.emptyList());
                         response.put("isUpcoming", true);
                         return ResponseEntity.ok(response);
                     }

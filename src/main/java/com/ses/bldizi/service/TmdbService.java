@@ -117,6 +117,117 @@ public class TmdbService {
         return null;
     }
 
+    @Cacheable(value = "tmdbCast", key = "#id + '-' + #type", unless = "#result.isEmpty()")
+    @SuppressWarnings("unchecked")
+    public List<CastMemberDto> getCast(int id, String type) {
+        if (apiKey == null || apiKey.trim().isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        try {
+            String path = "movie".equalsIgnoreCase(type) ? "movie/" + id + "/credits" : "tv/" + id + "/credits";
+            String url = UriComponentsBuilder.fromHttpUrl(BASE_URL)
+                    .pathSegment(path.split("/"))
+                    .queryParam("api_key", apiKey.trim())
+                    .queryParam("language", "en-US")
+                    .toUriString();
+
+            Map<String, Object> response = restTemplate.getForObject(new URI(url), Map.class);
+            if (response != null && response.containsKey("cast")) {
+                List<Map<String, Object>> rawCast = (List<Map<String, Object>>) response.get("cast");
+                if (rawCast == null) return Collections.emptyList();
+
+                List<CastMemberDto> castList = new ArrayList<>();
+                for (Map<String, Object> c : rawCast) {
+                    String name = (String) c.get("name");
+                    if (name == null || name.trim().isEmpty()) continue;
+                    name = extractLatinNameIfPresent(name.trim());
+
+                    String origName = (String) c.get("original_name");
+                    if (containsNonLatin(name) && origName != null && !origName.trim().isEmpty() && !containsNonLatin(origName)) {
+                        name = extractLatinNameIfPresent(origName.trim());
+                    }
+
+                    Integer actorTmdbId = (Integer) c.get("id");
+                    if (containsNonLatin(name) && actorTmdbId != null && actorTmdbId > 0) {
+                        try {
+                            Map<String, Object> personDetails = getPersonDetails(actorTmdbId);
+                            if (personDetails != null && personDetails.containsKey("name")) {
+                                String fetchedName = (String) personDetails.get("name");
+                                if (fetchedName != null && !fetchedName.isBlank() && !containsNonLatin(fetchedName)) {
+                                    name = fetchedName.trim();
+                                }
+                            }
+                        } catch (Exception ignored) {}
+                    }
+
+                    String character = (String) c.get("character");
+                    character = cleanCharacterName(character, name);
+                    String profilePath = (String) c.get("profile_path");
+                    Integer order = (Integer) c.get("order");
+                    int orderIndex = order != null ? order : castList.size();
+
+                    String photoUrl = getProfileUrl(profilePath);
+
+                    CastMemberDto dto = new CastMemberDto();
+                    dto.setName(name.trim());
+                    dto.setCharacterName(character);
+                    dto.setPhotoUrl(photoUrl);
+                    dto.setTmdbId(actorTmdbId);
+                    dto.setOrderIndex(orderIndex);
+                    castList.add(dto);
+
+                    if (castList.size() >= 25) break;
+                }
+                return castList;
+            }
+        } catch (Exception e) {
+            System.err.println("TMDB Cast Error: " + e.getMessage());
+        }
+        return Collections.emptyList();
+    }
+
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> getPersonDetails(int personId) {
+        if (apiKey == null || apiKey.trim().isEmpty() || personId <= 0) return Collections.emptyMap();
+        try {
+            String urlEn = UriComponentsBuilder.fromHttpUrl(BASE_URL)
+                    .pathSegment("person", String.valueOf(personId))
+                    .queryParam("api_key", apiKey.trim())
+                    .queryParam("language", "en-US")
+                    .toUriString();
+
+            Map<String, Object> resp = restTemplate.getForObject(new URI(urlEn), Map.class);
+            if (resp != null) {
+                Map<String, Object> copy = new HashMap<>(resp);
+                String name = (String) copy.get("name");
+                if (name != null) {
+                    name = extractLatinNameIfPresent(name);
+                    if (containsNonLatin(name) && copy.containsKey("also_known_as")) {
+                        List<String> aka = (List<String>) copy.get("also_known_as");
+                        if (aka != null) {
+                            for (String alias : aka) {
+                                if (alias != null && !alias.isBlank() && !containsNonLatin(alias)) {
+                                    name = alias.trim();
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    copy.put("name", name);
+                }
+                String profilePath = (String) copy.get("profile_path");
+                if (profilePath != null && !profilePath.isEmpty()) {
+                    copy.put("profileUrl", getProfileUrl(profilePath));
+                }
+                return copy;
+            }
+        } catch (Exception e) {
+            System.err.println("TMDB Person Details Error (" + personId + "): " + e.getMessage());
+        }
+        return Collections.emptyMap();
+    }
+
     public String getPosterUrl(String posterPath) {
         if (posterPath == null || posterPath.isEmpty())
             return null;
