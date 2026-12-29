@@ -31,13 +31,13 @@ class WhatsAppAlertServiceTest {
         }
 
         @Override
-        protected void dispatchNotify(String level, String title, String message, String groupAlias) {
-            sent.add(new String[]{level, title, message, groupAlias});
+        protected void dispatchGroupMessage(String message, String groupAlias) {
+            sent.add(new String[]{message, groupAlias});
         }
     }
 
     @Test
-    void sendsAiSummarizedCommentWithoutVerbatimRawText() {
+    void sendsMinimalAiSummarizedCommentWithoutNoisyBoilerplate() {
         UUID uid = UUID.randomUUID();
         Person user = new Person();
         user.setId(uid);
@@ -51,21 +51,21 @@ class WhatsAppAlertServiceTest {
         svc.nextAi = new WhatsAppAlertService.AiSummary(
                 true,
                 "Çeviri Talebi",
-                "Kullanıcı yeni bölümün ne zaman yükleneceğini soruyor."
+                "Yeni bölümün ne zaman yükleneceğini soruyor."
         );
 
         svc.handleCommentAlert(uid, null, null, "Admin yeni bolum ne zaman gelecek raw987?");
 
         assertEquals(1, svc.sent.size());
-        assertEquals("INFO", svc.sent.get(0)[0]);
-        assertTrue(svc.sent.get(0)[1].contains("BLDizi"));
-        assertTrue(svc.sent.get(0)[2].contains("Deniz"));
-        assertFalse(svc.sent.get(0)[2].contains("raw987"));
-        assertEquals("ekip", svc.sent.get(0)[3]);
+        String msg = svc.sent.get(0)[0];
+        assertEquals("[BLDizi] Yeni yorum (Deniz)\nİçerik: Yeni bölümün ne zaman yükleneceğini soruyor.", msg);
+        assertFalse(msg.contains("raw987"));
+        assertFalse(msg.contains("MONITORING"));
+        assertEquals("ekip", svc.sent.get(0)[1]);
     }
 
     @Test
-    void userReportUsesSafeFallbackWhenAiUnavailable() {
+    void userReportStripsRawReasonNoteAndUsesMinimalTemplate() {
         UUID repId = UUID.randomUUID();
         Person reporter = new Person();
         reporter.setId(repId);
@@ -78,13 +78,12 @@ class WhatsAppAlertServiceTest {
         RecordingAlertService svc = new RecordingAlertService(personRepo, null);
         svc.nextAi = null;
 
-        svc.handleUserReportAlert(repId, "Spammer", "Spam", "raw-spam-link-xyz");
+        svc.handleUserReportAlert(repId, "Spammer", "Spam: raw-spam-link-xyz", "");
 
         assertEquals(1, svc.sent.size());
-        assertEquals("WARNING", svc.sent.get(0)[0]);
-        assertTrue(svc.sent.get(0)[2].contains("Ece"));
-        assertTrue(svc.sent.get(0)[2].contains("Spammer"));
-        assertFalse(svc.sent.get(0)[2].contains("raw-spam-link-xyz"));
-        assertEquals("ekip", svc.sent.get(0)[3]);
+        String msg = svc.sent.get(0)[0];
+        assertTrue(msg.startsWith("[BLDizi] Kullanıcı bildirimi\nEce → Spammer:"));
+        assertFalse(msg.contains("raw-spam-link-xyz"));
+        assertEquals("ekip", svc.sent.get(0)[1]);
     }
 }

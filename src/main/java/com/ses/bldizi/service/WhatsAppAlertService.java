@@ -17,6 +17,9 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -37,8 +40,12 @@ public class WhatsAppAlertService {
                     "y[uü]kler misin|d[uü]zelt|sorun|hata|\\?)"
     );
     private static final long ALERT_CONFIG_CACHE_MS = 60_000L;
+    private static final String DEFAULT_COMMENT_TEMPLATE = "[{site}] Yeni yorum ({gonderen})\n{icerik}: {ozet}";
+    private static final String DEFAULT_REPORT_TEMPLATE = "[{site}] Kullanıcı bildirimi\n{bildiren} → {bildirilen}: {ozet}";
+    private static final DateTimeFormatter TR_TIME_FMT = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
 
     private final String sourceTag = "BLDIZI";
+    private final String siteLabel = "BLDizi";
     private final String serviceUrl;
     private final String apiKey;
     private final String defaultAlertGroup;
@@ -52,6 +59,8 @@ public class WhatsAppAlertService {
 
     private volatile String cachedGroupAlias;
     private volatile boolean cachedEnabled = true;
+    private volatile String cachedCommentTemplate = DEFAULT_COMMENT_TEMPLATE;
+    private volatile String cachedReportTemplate = DEFAULT_REPORT_TEMPLATE;
     private volatile long lastConfigFetchMs = 0L;
 
     @Autowired
@@ -142,14 +151,15 @@ public class WhatsAppAlertService {
             return;
         }
 
-        String msg = String.format(
-                "👤 Gönderen: %s\n🎬 İçerik: %s\n🏷️ Talep / Konu: %s\n📝 Özet: %s",
-                authorNickname,
-                contentName,
-                summary.intent(),
-                summary.summary()
-        );
-        dispatchNotify("INFO", "Admine Yorum Geldi (BLDizi)", msg, target.groupAlias());
+        String msg = renderTemplate(target.commentTemplate(), Map.of(
+                "site", siteLabel,
+                "gonderen", authorNickname,
+                "icerik", contentName,
+                "konu", summary.intent(),
+                "ozet", summary.summary(),
+                "tarih", nowTr()
+        ));
+        dispatchGroupMessage(msg, target.groupAlias());
     }
 
     void handleUserReportAlert(UUID reporterId, String reportedNickname, String reason, String rawContext) {
@@ -164,18 +174,21 @@ public class WhatsAppAlertService {
             }
         }
 
-        String safeReason = (reason == null || reason.isBlank()) ? "Belirtilmedi" : reason.trim();
-        AiSummary summary = summarizeReportWithAi(reporterNickname, reportedNickname, safeReason, rawContext);
+        String fullReason = (reason == null || reason.isBlank()) ? "Belirtilmedi" : reason.trim();
+        String categoryOnly = extractReasonCategory(fullReason);
+        String combinedContext = (rawContext == null || rawContext.isBlank()) ? fullReason : (fullReason + " - " + rawContext);
+        AiSummary summary = summarizeReportWithAi(reporterNickname, reportedNickname, categoryOnly, combinedContext);
 
-        String msg = String.format(
-                "👤 Bildiren: %s\n🎯 Bildirilen: %s\n⚠️ Neden: %s\n🏷️ Talep / Konu: %s\n📝 Özet: %s",
-                reporterNickname,
-                reportedNickname.trim(),
-                safeReason,
-                summary.intent(),
-                summary.summary()
-        );
-        dispatchNotify("WARNING", "Kullanıcı Bildirimi (BLDizi)", msg, target.groupAlias());
+        String msg = renderTemplate(target.reportTemplate(), Map.of(
+                "site", siteLabel,
+                "bildiren", reporterNickname,
+                "bildirilen", reportedNickname.trim(),
+                "neden", categoryOnly,
+                "konu", summary.intent(),
+                "ozet", summary.summary(),
+                "tarih", nowTr()
+        ));
+        dispatchGroupMessage(msg, target.groupAlias());
     }
 
     private boolean isParentAuthorStaff(UUID parentId) {
@@ -227,7 +240,7 @@ public class WhatsAppAlertService {
                 ASLA yorumun ham metnini birebir kopyalama veya uzun alıntı yapma.
                 Kişisel veri, e-posta, şifre, telefon numarası veya bağlantı varsa kesinlikle çıktıya yazma.
                 Yalnızca şu JSON formatında yanıt ver:
-                {"notify": true/false, "intent": "2-4 kelimelik talep türü", "summary": "Yöneticiye hitaben 1-2 kısa cümlelik özet ve ne istendiği"}
+                {"notify": true/false, "intent": "2-3 kelimelik talep türü", "summary": "Tek kısa cümleyle ne istendiği (en fazla 15 kelime)"}
                 Eğer yorum yalnızca normal bir izleyici yorumuysa (soru/talep/arıza yoksa) ve ekibe yanıt değilse "notify": false döndür.
                 """;
         String userText = String.format(
@@ -261,7 +274,7 @@ public class WhatsAppAlertService {
                 ASLA ham şikayet metnini veya küfür/hakaret/özel mesaj içeriğini birebir kopyalama.
                 Kişisel veri, e-posta, şifre veya bağlantı ekleme.
                 Yalnızca şu JSON formatında yanıt ver:
-                {"notify": true, "intent": "2-4 kelimelik bildirim kategorisi", "summary": "1-2 kısa cümlelik tarafsız özet ve önerilen kontrol"}
+                {"notify": true, "intent": "2-3 kelimelik kategori", "summary": "Tek kısa ve sade cümlelik özet (en fazla 15 kelime, resmi tavsiye cümlesi ekleme)"}
                 """;
         String userText = String.format(
                 "Bildiren: %s\nBildirilen: %s\nBildirim nedeni: %s\nAçıklama/bağlam: %s",
@@ -332,7 +345,7 @@ public class WhatsAppAlertService {
     private AlertTarget getAlertTarget() {
         long now = System.currentTimeMillis();
         if ((now - lastConfigFetchMs) < ALERT_CONFIG_CACHE_MS) {
-            return new AlertTarget(cachedEnabled, cachedGroupAlias);
+            return new AlertTarget(cachedEnabled, cachedGroupAlias, cachedCommentTemplate, cachedReportTemplate);
         }
         try {
             HttpRequest req = HttpRequest.newBuilder()
@@ -346,27 +359,29 @@ public class WhatsAppAlertService {
                 JsonNode node = objectMapper.readTree(resp.body());
                 String alias = node.path("alert_group_alias").asText("").trim();
                 boolean enabled = node.path("auto_notify_enabled").asBoolean(true);
+                String cTpl = node.path("comment_template").asText("").trim();
+                String rTpl = node.path("report_template").asText("").trim();
                 cachedGroupAlias = alias.isEmpty() ? defaultAlertGroup : alias;
                 cachedEnabled = enabled;
+                cachedCommentTemplate = cTpl.isEmpty() ? DEFAULT_COMMENT_TEMPLATE : cTpl;
+                cachedReportTemplate = rTpl.isEmpty() ? DEFAULT_REPORT_TEMPLATE : rTpl;
                 lastConfigFetchMs = now;
             }
         } catch (Exception ex) {
             lastConfigFetchMs = now - ALERT_CONFIG_CACHE_MS + 10_000L;
         }
-        return new AlertTarget(cachedEnabled, cachedGroupAlias);
+        return new AlertTarget(cachedEnabled, cachedGroupAlias, cachedCommentTemplate, cachedReportTemplate);
     }
 
-    protected void dispatchNotify(String level, String title, String message, String groupAlias) {
+    protected void dispatchGroupMessage(String message, String groupAlias) {
         try {
             Map<String, Object> payload = new LinkedHashMap<>();
             payload.put("source", sourceTag);
-            payload.put("level", level);
-            payload.put("title", title);
-            payload.put("message", message);
             payload.put("group", groupAlias);
+            payload.put("message", message);
 
             HttpRequest req = HttpRequest.newBuilder()
-                    .uri(URI.create(serviceUrl + "/api/v1/notify"))
+                    .uri(URI.create(serviceUrl + "/api/v1/send-group"))
                     .timeout(Duration.ofSeconds(5))
                     .header("X-API-Key", apiKey)
                     .header("Content-Type", "application/json")
@@ -375,11 +390,32 @@ public class WhatsAppAlertService {
 
             HttpResponse<String> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
-                log.warn("BLDizi WhatsApp notify HTTP {} (group={})", resp.statusCode(), groupAlias);
+                log.warn("BLDizi WhatsApp send-group HTTP {} (group={})", resp.statusCode(), groupAlias);
             }
         } catch (Exception ex) {
-            log.warn("BLDizi WhatsApp notify unreachable: {}", ex.getClass().getSimpleName());
+            log.warn("BLDizi WhatsApp send-group unreachable: {}", ex.getClass().getSimpleName());
         }
+    }
+
+    static String renderTemplate(String template, Map<String, String> values) {
+        String result = template == null ? "" : template;
+        for (Map.Entry<String, String> e : values.entrySet()) {
+            result = result.replace("{" + e.getKey() + "}", e.getValue() == null ? "" : e.getValue());
+        }
+        return result.trim();
+    }
+
+    static String extractReasonCategory(String reason) {
+        if (reason == null || reason.isBlank()) return "Belirtilmedi";
+        int colon = reason.indexOf(':');
+        if (colon > 0) {
+            return reason.substring(0, colon).trim();
+        }
+        return reason.trim();
+    }
+
+    private static String nowTr() {
+        return ZonedDateTime.now(ZoneId.of("Europe/Istanbul")).format(TR_TIME_FMT);
     }
 
     private static String extractJsonObject(String text) {
@@ -399,5 +435,5 @@ public class WhatsAppAlertService {
     }
 
     public record AiSummary(boolean shouldNotify, String intent, String summary) {}
-    private record AlertTarget(boolean enabled, String groupAlias) {}
+    private record AlertTarget(boolean enabled, String groupAlias, String commentTemplate, String reportTemplate) {}
 }
