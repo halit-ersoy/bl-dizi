@@ -1067,57 +1067,56 @@ header .logo {
     }
 }
 
-/* Admin & Verification Badges */
+/* Role Badges (Modern glass pill style matching Profile page) */
 .admin-badge,
 .super-admin-badge,
 .translator-badge,
 .founder-badge,
 .developer-badge {
     font-size: 9.5px;
-    font-weight: 800;
+    font-weight: 700;
     padding: 3px 10px;
-    border-radius: 50px;
+    border-radius: 999px;
     margin-left: 6px;
     vertical-align: middle;
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    letter-spacing: 0.7px;
+    letter-spacing: 0.45px;
     text-transform: uppercase;
-    position: relative;
-    overflow: hidden;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    transition: all 0.3s ease;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    transition: transform 0.2s ease, filter 0.2s ease;
     flex-shrink: 0;
+    white-space: nowrap;
 }
 
 .admin-badge {
-    background: linear-gradient(135deg, var(--color-00c853) 0%, var(--color-00e676) 50%, var(--color-69f0ae) 100%);
-    color: var(--black);
-    box-shadow: 0 0 12px rgba(0, 200, 83, 0.4);
+    background: rgba(255, 71, 87, 0.16);
+    border: 1px solid rgba(255, 71, 87, 0.45);
+    color: #ff6b81;
 }
 
 .super-admin-badge {
-    background: linear-gradient(135deg, var(--color-ffab00) 0%, var(--color-ffc400) 50%, var(--color-ffd600) 100%);
-    color: var(--black);
-    box-shadow: 0 0 12px rgba(255, 171, 0, 0.4);
-}
-
-.translator-badge {
-    background: linear-gradient(135deg, var(--color-2979ff) 0%, var(--color-448aff) 50%, var(--color-82b1ff) 100%);
-    color: var(--white);
-    box-shadow: 0 0 12px rgba(41, 121, 255, 0.4);
+    background: rgba(255, 193, 7, 0.16);
+    border: 1px solid rgba(255, 193, 7, 0.45);
+    color: #ffd32a;
 }
 
 .founder-badge {
-    background: linear-gradient(135deg, var(--color-660000) 0%, var(--color-8b0000) 50%, var(--color-b22222) 100%);
-    color: var(--white);
-    box-shadow: 0 0 12px rgba(139, 0, 0, 0.5);
+    background: linear-gradient(135deg, rgba(255, 215, 0, 0.22), rgba(255, 140, 0, 0.18));
+    border: 1px solid rgba(255, 215, 0, 0.55);
+    color: #ffd700;
 }
 
 .developer-badge {
-    background: linear-gradient(135deg, #111 0%, #222 50%, #333 100%);
-    color: var(--white);
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    box-shadow: 0 0 12px rgba(0, 0, 0, 0.8);
+    background: rgba(41, 121, 255, 0.16);
+    border: 1px solid rgba(41, 121, 255, 0.45);
+    color: #82b1ff;
+}
+
+.translator-badge {
+    background: rgba(179, 136, 255, 0.16);
+    border: 1px solid rgba(179, 136, 255, 0.45);
+    color: #d1c4e9;
 }
