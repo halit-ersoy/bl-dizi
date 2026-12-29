@@ -154,6 +154,87 @@ document.addEventListener('DOMContentLoaded', () => {
                         closeLoginModal();
                         window.location.reload();
                     }, 1000);
+                } else if (data.recoveryRequired && data.recoveryToken && loginSubmitBtn) {
+                    loginSubmitBtn.classList.remove('loading');
+                    loginSubmitBtn.innerHTML = 'Giriş Yap';
+                    loginSubmitBtn.style.backgroundColor = '';
+                    const oldBox = document.getElementById('account-recovery-box');
+                    if (oldBox) oldBox.remove();
+
+                    const total = Math.max(0, Number(data.remainingSeconds) || 0);
+                    const days = Math.floor(total / 86400);
+                    const hours = Math.floor((total % 86400) / 3600);
+                    const minutes = Math.floor((total % 3600) / 60);
+                    const remText = days > 0 ? `${days} gün ${hours} saat` : (hours > 0 ? `${hours} saat ${minutes} dk` : `${Math.max(1, minutes)} dk`);
+
+                    const box = document.createElement('div');
+                    box.id = 'account-recovery-box';
+                    box.style.cssText = 'margin-top:14px;padding:14px;border-radius:12px;background:rgba(243,156,18,0.12);border:1px solid rgba(243,156,18,0.45);color:#fff;text-align:center;font-size:13px;';
+                    const msg = document.createElement('p');
+                    msg.style.margin = '0 0 8px 0';
+                    msg.textContent = `${data.nickname ? '@' + data.nickname + ' ' : ''}hesabınız silinme sürecinde. Kurtarmak ister misiniz? (Kalan: ${remText})`;
+                    const btns = document.createElement('div');
+                    btns.style.cssText = 'display:flex;gap:8px;justify-content:center;';
+                    const okBtn = document.createElement('button');
+                    okBtn.type = 'button';
+                    okBtn.textContent = 'Hesabımı Kurtar';
+                    okBtn.style.cssText = 'padding:8px 14px;border:none;border-radius:8px;background:var(--primary-color,#ff4b8b);color:#fff;font-weight:700;cursor:pointer;';
+                    const cancelBtn = document.createElement('button');
+                    cancelBtn.type = 'button';
+                    cancelBtn.textContent = 'Vazgeç';
+                    cancelBtn.style.cssText = 'padding:8px 12px;border:1px solid rgba(255,255,255,0.25);border-radius:8px;background:transparent;color:#fff;cursor:pointer;';
+                    const statusEl = document.createElement('div');
+                    statusEl.style.cssText = 'margin-top:8px;font-size:12px;display:none;';
+
+                    cancelBtn.onclick = () => { box.remove(); loginSubmitBtn.disabled = false; };
+                    okBtn.onclick = async () => {
+                        okBtn.disabled = true;
+                        cancelBtn.disabled = true;
+                        okBtn.textContent = 'Kurtarılıyor...';
+                        try {
+                            const r = await fetch('/api/user/recover-account', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                credentials: 'same-origin',
+                                body: JSON.stringify({ recoveryToken: data.recoveryToken })
+                            });
+                            const rec = await r.json();
+                            if (r.ok && rec.success) {
+                                localStorage.setItem('wdiUserToken', rec.cookie);
+                                localStorage.setItem('wdiUserNickname', rec.nickname);
+                                statusEl.style.color = '#1ed760';
+                                statusEl.textContent = rec.message || 'Hesabınız kurtarıldı!';
+                                statusEl.style.display = 'block';
+                                setTimeout(() => { closeLoginModal(); window.location.reload(); }, 1000);
+                            } else {
+                                statusEl.style.color = '#ff6b6b';
+                                statusEl.textContent = rec.message || 'Hesap kurtarılamadı.';
+                                statusEl.style.display = 'block';
+                                okBtn.disabled = false;
+                                cancelBtn.disabled = false;
+                                okBtn.textContent = 'Hesabımı Kurtar';
+                            }
+                        } catch {
+                            statusEl.style.color = '#ff6b6b';
+                            statusEl.textContent = 'Sunucu hatası.';
+                            statusEl.style.display = 'block';
+                            okBtn.disabled = false;
+                            cancelBtn.disabled = false;
+                            okBtn.textContent = 'Hesabımı Kurtar';
+                        }
+                    };
+                    btns.append(okBtn, cancelBtn);
+                    box.append(msg, btns, statusEl);
+                    loginSubmitBtn.disabled = true;
+                    loginSubmitBtn.parentNode.insertBefore(box, loginSubmitBtn.nextSibling);
+                } else if (data.accountDeleted && loginSubmitBtn) {
+                    loginSubmitBtn.classList.remove('loading');
+                    loginSubmitBtn.innerHTML = '<i class="fas fa-user-xmark"></i> Hesap Silinmiş';
+                    loginSubmitBtn.style.backgroundColor = '#7f1d1d';
+                    setTimeout(() => {
+                        loginSubmitBtn.innerHTML = 'Giriş Yap';
+                        loginSubmitBtn.style.backgroundColor = '';
+                    }, 3500);
                 } else {
                     if (loginSubmitBtn) {
                         loginSubmitBtn.classList.remove('loading');

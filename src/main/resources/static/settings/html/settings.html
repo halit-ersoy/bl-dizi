@@ -17,7 +17,7 @@
     <link rel="apple-touch-icon" href="/elements/img/bldizi-logo-notif.png">
     <meta name="theme-color" content="#ff4b8b">
     <link rel="stylesheet" href="/elements/variables.css">
-    <link rel="stylesheet" href="/settings/css/settings.css">
+    <link rel="stylesheet" href="/settings/css/settings.css?v=20261229-1">
     <!-- Cropper.css -->
     <link href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css" rel="stylesheet">
     <script src="/homepage/js/devtools-protection.js"></script>
@@ -89,6 +89,10 @@
                         <li data-section="preferences">
                             <i class="fas fa-sliders"></i>
                             <span>Tercihler</span>
+                        </li>
+                        <li data-section="account" class="nav-danger">
+                            <i class="fas fa-user-xmark"></i>
+                            <span>Hesabı Sil</span>
                         </li>
                     </ul>
                 </nav>
@@ -343,6 +347,35 @@
                         </div>
                     </div>
                 </section>
+
+                <!-- Account Deletion Section -->
+                <section id="account-section" class="settings-section">
+                    <div class="settings-card danger-zone-card">
+                        <div class="card-header">
+                            <div class="card-header-icon danger-icon">
+                                <i class="fas fa-triangle-exclamation"></i>
+                            </div>
+                            <div>
+                                <h2 class="card-title">Hesabı Sil</h2>
+                                <p class="card-desc">Hesabınızı silme sürecine alın veya 3 gün içinde yeniden giriş yaparak kurtarın</p>
+                            </div>
+                        </div>
+
+                        <div class="danger-info-box">
+                            <i class="fas fa-clock-rotate-left"></i>
+                            <div>
+                                <strong>3 Günlük Kurtarma Süresi:</strong>
+                                <p>Hesabınızı sildiğinizde tüm aktif oturumlarınız kapatılır, bildirimler durdurulur ve kaydınız <strong>Silinen Hesaplar</strong> arşivine alınır. Hesabınız veritabanından kalıcı olarak silinmez. <strong>3 gün içinde</strong> aynı kullanıcı adı/e-posta ve şifrenizle tekrar giriş yaparsanız hesabınızı kurtarma seçeneği gösterilir ve tüm verilerinizle geri yükleyebilirsiniz.</p>
+                            </div>
+                        </div>
+
+                        <div class="form-actions" style="margin-top: 24px;">
+                            <button type="button" id="open-delete-account-modal-btn" class="settings-btn btn-danger-glow">
+                                <i class="fas fa-trash-can"></i> Hesabımı Sil
+                            </button>
+                        </div>
+                    </div>
+                </section>
             </div>
         </div>
     </main>
@@ -386,6 +419,48 @@
         </div>
     </div>
 
+    <!-- Delete Account Confirmation Modal -->
+    <div id="delete-account-modal" class="modal" style="display: none;">
+        <div class="modal-content modal-danger-content">
+            <span class="close-btn" id="close-delete-account-modal">&times;</span>
+            <div class="modal-badge-icon danger-badge-icon">
+                <i class="fas fa-user-xmark"></i>
+            </div>
+            <h2>Hesabınızı Silmek Üzeresiniz</h2>
+            <p class="modal-desc">
+                Bu işlemden sonra oturumunuz kapatılacak ve hesabınız <strong>Silinen Hesaplar</strong> arşivine taşınacaktır.
+                <strong>3 gün içinde</strong> tekrar giriş yaparak hesabınızı kurtarabilirsiniz.
+            </p>
+            <form id="delete-account-form" novalidate style="text-align: left;">
+                <div class="settings-field" style="margin-bottom: 14px;">
+                    <label for="delete-account-password">Mevcut Şifreniz</label>
+                    <div class="input-container">
+                        <i class="fas fa-lock"></i>
+                        <input type="password" id="delete-account-password" class="form-control"
+                            placeholder="Onay için şifrenizi girin" required>
+                    </div>
+                </div>
+                <div class="settings-field" style="margin-bottom: 18px;">
+                    <label for="delete-account-reason">Silme Sebebi (İsteğe bağlı)</label>
+                    <div class="input-container">
+                        <i class="fas fa-comment-alt"></i>
+                        <input type="text" id="delete-account-reason" class="form-control"
+                            placeholder="Neden ayrılmak istiyorsunuz?" maxlength="500">
+                    </div>
+                </div>
+                <div class="modal-danger-actions">
+                    <button type="button" id="cancel-delete-account-btn" class="settings-btn btn-secondary-ghost">
+                        Vazgeç
+                    </button>
+                    <button type="submit" id="confirm-delete-account-btn" class="settings-btn btn-danger-glow">
+                        <i class="fas fa-trash-can"></i> Evet, Hesabımı Sil
+                    </button>
+                </div>
+                <div id="delete-account-message" class="password-message" style="display: none; margin-top: 14px; text-align: center;"></div>
+            </form>
+        </div>
+    </div>
+
     <!-- Footer -->
     <footer>
         <div class="footer-links">
@@ -400,7 +475,7 @@
 
     <!-- Cropper.js -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
-    <script type="module" src="/settings/js/settings.js"></script>
+    <script type="module" src="/settings/js/settings.js?v=20261229-1"></script>
     <script>
         // Failsafe: hide loading screen if window load completes or after short timeout
         window.addEventListener('load', function() {

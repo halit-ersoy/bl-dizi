@@ -55,4 +55,10 @@ public class Person {
     private String bannerColor2;
     private String nickColor;
     private String nickGlow;
+
+    @JsonProperty("isDeleted")
+    @Builder.Default
+    private boolean isDeleted = false;
+    private Instant deletedAt;
+    private Instant deletionScheduledFor;
 }

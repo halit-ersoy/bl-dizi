@@ -1045,7 +1045,7 @@ footer {
     }
 
     .settings-nav li {
-        flex: 1 1 calc(33.333% - 6px);
+        flex: 1 1 calc(50% - 6px);
         justify-content: center;
         padding: 12px;
         font-size: 0.88rem;
@@ -1143,4 +1143,92 @@ footer {
     color: #2979ff;
     flex-shrink: 0;
     margin-top: 2px;
+}
+
+/* --- Account Deletion / Danger Zone Styles --- */
+.settings-nav li.nav-danger {
+    color: rgba(255, 118, 117, 0.9);
+}
+
+.settings-nav li.nav-danger:hover,
+.settings-nav li.nav-danger.active {
+    background: rgba(231, 76, 60, 0.14);
+    border-color: rgba(231, 76, 60, 0.45);
+    color: #ff6b6b;
+}
+
+.danger-zone-card {
+    border-color: rgba(231, 76, 60, 0.3);
+}
+
+.danger-icon,
+.danger-badge-icon {
+    background: rgba(231, 76, 60, 0.14) !important;
+    border-color: rgba(231, 76, 60, 0.38) !important;
+    color: #ff6b6b !important;
+}
+
+.danger-info-box {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 18px 20px;
+    background: rgba(231, 76, 60, 0.08);
+    border: 1px solid rgba(231, 76, 60, 0.28);
+    border-radius: 14px;
+    color: rgba(255, 224, 221, 0.92);
+    font-size: 0.92rem;
+    line-height: 1.6;
+}
+
+.danger-info-box i {
+    font-size: 1.35rem;
+    color: #ff6b6b;
+    flex-shrink: 0;
+    margin-top: 3px;
+}
+
+.danger-info-box p {
+    margin: 6px 0 0 0;
+    color: rgba(255, 255, 255, 0.78);
+}
+
+.btn-danger-glow {
+    background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
+    color: #ffffff;
+    border: 1px solid rgba(255, 118, 117, 0.45);
+    box-shadow: 0 8px 24px rgba(231, 76, 60, 0.28);
+}
+
+.btn-danger-glow:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 30px rgba(231, 76, 60, 0.45);
+}
+
+.btn-secondary-ghost {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text-primary);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.btn-secondary-ghost:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.modal-danger-content {
+    max-width: 470px;
+    border-color: rgba(231, 76, 60, 0.35);
+}
+
+.modal-danger-actions {
+    display: flex;
+    gap: 12px;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+}
+
+.modal-danger-actions .settings-btn {
+    flex: 1 1 140px;
+    width: auto;
+    justify-content: center;
 }

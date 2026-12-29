@@ -56,7 +56,7 @@ public class ProfileService {
         Person target = targetOpt.get();
         boolean isOwnProfile = viewerId != null && viewerId.equals(target.getId());
 
-        if (target.isBanned() && !isOwnProfile) {
+        if (target.isDeleted() || (target.isBanned() && !isOwnProfile)) {
             return Map.of("status", 404, "message", "Bu profil kullanılamıyor.");
         }
 

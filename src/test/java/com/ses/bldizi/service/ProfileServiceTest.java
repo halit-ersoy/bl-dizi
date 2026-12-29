@@ -62,6 +62,15 @@ class ProfileServiceTest {
 
         Map<String, Object> bannedResult = profileService.buildProfileData("banli", null);
         assertEquals(404, bannedResult.get("status"));
+
+        Person deleted = new Person();
+        deleted.setId(UUID.randomUUID());
+        deleted.setNickname("silinmis");
+        deleted.setDeleted(true);
+        when(personRepository.findByNickname("silinmis")).thenReturn(Optional.of(deleted));
+
+        Map<String, Object> deletedResult = profileService.buildProfileData("silinmis", null);
+        assertEquals(404, deletedResult.get("status"));
     }
 
     @Test

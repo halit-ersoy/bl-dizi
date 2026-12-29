@@ -6,6 +6,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.sql.SQLException;
+import java.time.Instant;
 import java.util.*;
 
 @Repository
@@ -15,6 +16,9 @@ public class PersonRepository {
     private final JdbcTemplate jdbcTemplate;
     private final EmailService emailService;
     private static volatile boolean schemaEnsured = false;
+
+    public static final int DEFAULT_RECOVERY_GRACE_DAYS = 3;
+    public static final int RECOVERY_TOKEN_TTL_MINUTES = 10;
 
     private static final String CALL_VERIFY_GENERATE_CODE = "{call VerifyOrGenerateCode(?, ?, ?, ?)}";
 
@@ -71,11 +75,14 @@ public class PersonRepository {
                     IF @cookie IS NULL RETURN NULL;
                     DECLARE @UserId UNIQUEIDENTIFIER;
 
-                    SELECT TOP 1 @UserId = ID FROM [dbo].[Person] WHERE cookie = @cookie;
+                    SELECT TOP 1 @UserId = ID FROM [dbo].[Person] WHERE cookie = @cookie AND ISNULL(isDeleted, 0) = 0;
 
                     IF @UserId IS NULL
                     BEGIN
-                        SELECT TOP 1 @UserId = UserId FROM [dbo].[UserSession] WHERE Token = @cookie;
+                        SELECT TOP 1 @UserId = US.UserId
+                        FROM [dbo].[UserSession] US
+                        INNER JOIN [dbo].[Person] P ON P.ID = US.UserId
+                        WHERE US.Token = @cookie AND ISNULL(P.isDeleted, 0) = 0;
                     END
 
                     RETURN @UserId;
@@ -91,14 +98,43 @@ public class PersonRepository {
                 AS
                 BEGIN
                     SET NOCOUNT ON;
-                    DECLARE @UserId UNIQUEIDENTIFIER, @Nickname NVARCHAR(50), @NewCookie UNIQUEIDENTIFIER, @IsBanned BIT, @BanReason NVARCHAR(500);
+                    DECLARE @UserId UNIQUEIDENTIFIER, @Nickname NVARCHAR(50), @NewCookie UNIQUEIDENTIFIER, @IsBanned BIT, @BanReason NVARCHAR(500), @IsDeleted BIT, @DeletionScheduledFor DATETIME;
 
-                    SELECT @UserId = ID, @Nickname = Nickname, @IsBanned = ISNULL(isBanned, 0), @BanReason = banReason
+                    SELECT @UserId = ID, @Nickname = Nickname, @IsBanned = ISNULL(isBanned, 0), @BanReason = banReason,
+                           @IsDeleted = ISNULL(isDeleted, 0), @DeletionScheduledFor = deletionScheduledFor
                     FROM [dbo].[Person]
                     WHERE (Email = @UsernameOrEmail OR Nickname = @UsernameOrEmail) AND Password = @Password;
 
                     IF @UserId IS NOT NULL
                     BEGIN
+                        IF @IsDeleted = 1
+                        BEGIN
+                            IF @DeletionScheduledFor IS NOT NULL AND @DeletionScheduledFor >= GETDATE()
+                            BEGIN
+                                SELECT CAST(0 AS BIT) as Result,
+                                       N'Hesabınız silinme sürecinde. 3 gün içinde giriş yaparak kurtarabilirsiniz.' as Message,
+                                       @Nickname as Nickname,
+                                       @UserId as UserId,
+                                       CAST(1 AS BIT) as IsDeleted,
+                                       CAST(1 AS BIT) as RecoveryEligible,
+                                       DATEDIFF(SECOND, GETDATE(), @DeletionScheduledFor) as RemainingSeconds,
+                                       @DeletionScheduledFor as RecoveryDeadline;
+                                RETURN;
+                            END
+                            ELSE
+                            BEGIN
+                                SELECT CAST(0 AS BIT) as Result,
+                                       N'Bu hesabın 3 günlük kurtarma süresi dolmuştur. Hesap silinen hesaplara taşınmıştır.' as Message,
+                                       @Nickname as Nickname,
+                                       @UserId as UserId,
+                                       CAST(1 AS BIT) as IsDeleted,
+                                       CAST(0 AS BIT) as RecoveryEligible,
+                                       0 as RemainingSeconds,
+                                       @DeletionScheduledFor as RecoveryDeadline;
+                                RETURN;
+                            END
+                        END
+
                         IF @IsBanned = 1
                         BEGIN
                             SELECT CAST(0 AS BIT) as Result, ISNULL(@BanReason, 'Hesabiniz askiya alinmistir') as Message;
@@ -171,9 +207,15 @@ public class PersonRepository {
 
                     DELETE FROM [dbo].[SsoTicket] WHERE Ticket = @Ticket;
 
-                    DECLARE @Nickname NVARCHAR(50), @IsBanned BIT, @BanReason NVARCHAR(500);
-                    SELECT @Nickname = Nickname, @IsBanned = ISNULL(isBanned, 0), @BanReason = banReason
+                    DECLARE @Nickname NVARCHAR(50), @IsBanned BIT, @BanReason NVARCHAR(500), @IsDeleted BIT;
+                    SELECT @Nickname = Nickname, @IsBanned = ISNULL(isBanned, 0), @BanReason = banReason, @IsDeleted = ISNULL(isDeleted, 0)
                     FROM [dbo].[Person] WHERE ID = @UserId;
+
+                    IF @IsDeleted = 1
+                    BEGIN
+                        SELECT CAST(0 AS BIT) AS Result, 'Bu hesap silinme sürecinde veya silinmiştir' AS Message, NULL AS Nickname, NULL AS Cookie;
+                        RETURN;
+                    END
 
                     IF @IsBanned = 1
                     BEGIN
@@ -206,6 +248,42 @@ public class PersonRepository {
                 executeSqlWithRetry("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('[Person]') AND name = 'blBannerColor2') ALTER TABLE [Person] ADD blBannerColor2 NVARCHAR(16) NULL");
                 executeSqlWithRetry("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('[Person]') AND name = 'blNickColor') ALTER TABLE [Person] ADD blNickColor NVARCHAR(16) NULL");
                 executeSqlWithRetry("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('[Person]') AND name = 'blNickGlow') ALTER TABLE [Person] ADD blNickGlow NVARCHAR(16) NULL");
+                executeSqlWithRetry("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('[Person]') AND name = 'isDeleted') ALTER TABLE [Person] ADD isDeleted BIT DEFAULT 0");
+                executeSqlWithRetry("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('[Person]') AND name = 'deletedAt') ALTER TABLE [Person] ADD deletedAt DATETIME NULL");
+                executeSqlWithRetry("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('[Person]') AND name = 'deletionScheduledFor') ALTER TABLE [Person] ADD deletionScheduledFor DATETIME NULL");
+
+                executeSqlWithRetry("""
+                    IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='DeletedAccounts' AND xtype='U')
+                    BEGIN
+                        CREATE TABLE [dbo].[DeletedAccounts] (
+                            [ID] UNIQUEIDENTIFIER NOT NULL DEFAULT NEWID() PRIMARY KEY,
+                            [UserId] UNIQUEIDENTIFIER NOT NULL,
+                            [Nickname] NVARCHAR(100) NULL,
+                            [Name] NVARCHAR(100) NULL,
+                            [Surname] NVARCHAR(100) NULL,
+                            [Email] NVARCHAR(255) NULL,
+                            [Role] NVARCHAR(50) NULL,
+                            [IsVerified] BIT NOT NULL DEFAULT 0,
+                            [IsBanned] BIT NOT NULL DEFAULT 0,
+                            [BanReason] NVARCHAR(500) NULL,
+                            [Bio] NVARCHAR(500) NULL,
+                            [OriginalCreatedAt] DATETIME NULL,
+                            [DeletedAt] DATETIME NOT NULL DEFAULT GETDATE(),
+                            [RecoveryDeadline] DATETIME NOT NULL,
+                            [FinalizedAt] DATETIME NULL,
+                            [RestoredAt] DATETIME NULL,
+                            [DeletedBy] NVARCHAR(50) NOT NULL DEFAULT 'SELF',
+                            [DeletedReason] NVARCHAR(500) NULL,
+                            [Status] NVARCHAR(32) NOT NULL DEFAULT 'PENDING_DELETION',
+                            [RecoveryToken] UNIQUEIDENTIFIER NULL,
+                            [RecoveryTokenExpiresAt] DATETIME NULL,
+                            [RestoredBy] NVARCHAR(50) NULL
+                        );
+                        CREATE NONCLUSTERED INDEX [IX_DeletedAccounts_UserId] ON [dbo].[DeletedAccounts]([UserId]);
+                        CREATE NONCLUSTERED INDEX [IX_DeletedAccounts_Status] ON [dbo].[DeletedAccounts]([Status]);
+                        CREATE NONCLUSTERED INDEX [IX_DeletedAccounts_RecoveryToken] ON [dbo].[DeletedAccounts]([RecoveryToken]);
+                    END
+                """);
 
                 executeSqlWithRetry("UPDATE [Person] SET showWatchHistory = 1 WHERE showWatchHistory IS NULL");
                 executeSqlWithRetry("UPDATE [Person] SET showLists = 1 WHERE showLists IS NULL");
@@ -213,6 +291,7 @@ public class PersonRepository {
                 executeSqlWithRetry("UPDATE [Person] SET showRequests = 1 WHERE showRequests IS NULL");
                 executeSqlWithRetry("UPDATE [Person] SET isProfilePublic = 1 WHERE isProfilePublic IS NULL");
                 executeSqlWithRetry("UPDATE [Person] SET createdAt = GETDATE() WHERE createdAt IS NULL");
+                executeSqlWithRetry("UPDATE [Person] SET isDeleted = 0 WHERE isDeleted IS NULL");
 
                 schemaEnsured = true;
             } catch (Exception e) {
@@ -292,7 +371,59 @@ public class PersonRepository {
                         case "cookie" -> response.put("cookie", value != null ? value.toString() : null);
                         case "isbanned" -> response.put("isBanned", value);
                         case "banreason" -> response.put("banReason", value);
+                        case "isdeleted" -> response.put("isDeleted", value);
+                        case "recoveryeligible" -> response.put("recoveryEligible", value);
+                        case "remainingseconds" -> response.put("remainingSeconds", value);
+                        case "recoverydeadline" -> response.put("recoveryDeadline", value);
+                        case "userid" -> response.put("userId", value);
                     }
+                }
+
+                Object isDeletedVal = response.get("isDeleted");
+                boolean isDeleted = Boolean.TRUE.equals(isDeletedVal) ||
+                        (isDeletedVal instanceof Number && ((Number) isDeletedVal).intValue() == 1) ||
+                        "true".equalsIgnoreCase(String.valueOf(isDeletedVal));
+
+                if (isDeleted) {
+                    Object eligibleVal = response.get("recoveryEligible");
+                    boolean recoveryEligible = Boolean.TRUE.equals(eligibleVal) ||
+                            (eligibleVal instanceof Number && ((Number) eligibleVal).intValue() == 1) ||
+                            "true".equalsIgnoreCase(String.valueOf(eligibleVal));
+
+                    UUID deletedUserId = null;
+                    if (response.get("userId") != null) {
+                        try {
+                            deletedUserId = UUID.fromString(response.get("userId").toString());
+                        } catch (IllegalArgumentException ignored) {}
+                    }
+
+                    if (recoveryEligible && deletedUserId != null) {
+                        long remainingSeconds = 0;
+                        Object remObj = response.get("remainingSeconds");
+                        if (remObj instanceof Number num) {
+                            remainingSeconds = Math.max(0L, num.longValue());
+                        }
+                        UUID recoveryToken = issueRecoveryToken(deletedUserId);
+                        response.put("success", false);
+                        response.put("recoveryRequired", true);
+                        response.put("accountDeleted", false);
+                        response.put("recoveryToken", recoveryToken.toString());
+                        response.put("remainingSeconds", remainingSeconds);
+                        response.put("recoveryDeadline", Instant.now().plusSeconds(remainingSeconds).toString());
+                    } else {
+                        if (deletedUserId != null) {
+                            try {
+                                jdbcTemplate.update(
+                                        "UPDATE [dbo].[DeletedAccounts] SET Status = 'DELETED', FinalizedAt = ISNULL(FinalizedAt, GETDATE()), RecoveryToken = NULL, RecoveryTokenExpiresAt = NULL WHERE UserId = ? AND Status = 'PENDING_DELETION'",
+                                        deletedUserId);
+                            } catch (Exception ignored) {}
+                        }
+                        response.put("success", false);
+                        response.put("recoveryRequired", false);
+                        response.put("accountDeleted", true);
+                    }
+                    response.remove("userId");
+                    return response;
                 }
 
                 // If fallback legacy call succeeded, record token in UserSession as 'bldizi'
@@ -380,7 +511,7 @@ public class PersonRepository {
     public Optional<Person> findById(UUID id) {
         if (id == null) return Optional.empty();
         ensureSchema();
-        String sql = "SELECT ID, nickname, name, surname, email, password, isBanned, banReason, role, allowMessages, isVerified, bio, createdAt, showWatchHistory, showLists, showComments, showRequests, isProfilePublic, blAvatarFrame AS avatarFrame, blProfileTitle AS profileTitle, blFrameColor AS frameColor, blBannerTheme AS bannerTheme, blBannerColor1 AS bannerColor1, blBannerColor2 AS bannerColor2, blNickColor AS nickColor, blNickGlow AS nickGlow FROM [Person] WHERE ID = ?";
+        String sql = "SELECT ID, nickname, name, surname, email, password, isBanned, banReason, role, allowMessages, isVerified, bio, createdAt, showWatchHistory, showLists, showComments, showRequests, isProfilePublic, blAvatarFrame AS avatarFrame, blProfileTitle AS profileTitle, blFrameColor AS frameColor, blBannerTheme AS bannerTheme, blBannerColor1 AS bannerColor1, blBannerColor2 AS bannerColor2, blNickColor AS nickColor, blNickGlow AS nickGlow, isDeleted, deletedAt, deletionScheduledFor FROM [Person] WHERE ID = ?";
         List<Person> list = jdbcTemplate.query(sql, (rs, rowNum) -> mapFullPerson(rs), id.toString());
         return list.isEmpty() ? Optional.empty() : Optional.of(list.getFirst());
     }
@@ -388,14 +519,14 @@ public class PersonRepository {
     public Optional<Person> findByNickname(String nickname) {
         if (nickname == null || nickname.isBlank()) return Optional.empty();
         ensureSchema();
-        String sql = "SELECT ID, nickname, name, surname, email, password, isBanned, banReason, role, allowMessages, isVerified, bio, createdAt, showWatchHistory, showLists, showComments, showRequests, isProfilePublic, blAvatarFrame AS avatarFrame, blProfileTitle AS profileTitle, blFrameColor AS frameColor, blBannerTheme AS bannerTheme, blBannerColor1 AS bannerColor1, blBannerColor2 AS bannerColor2, blNickColor AS nickColor, blNickGlow AS nickGlow FROM [Person] WHERE nickname = ?";
+        String sql = "SELECT ID, nickname, name, surname, email, password, isBanned, banReason, role, allowMessages, isVerified, bio, createdAt, showWatchHistory, showLists, showComments, showRequests, isProfilePublic, blAvatarFrame AS avatarFrame, blProfileTitle AS profileTitle, blFrameColor AS frameColor, blBannerTheme AS bannerTheme, blBannerColor1 AS bannerColor1, blBannerColor2 AS bannerColor2, blNickColor AS nickColor, blNickGlow AS nickGlow, isDeleted, deletedAt, deletionScheduledFor FROM [Person] WHERE nickname = ?";
         List<Person> list = jdbcTemplate.query(sql, (rs, rowNum) -> mapFullPerson(rs), nickname.trim());
         return list.isEmpty() ? Optional.empty() : Optional.of(list.getFirst());
     }
 
     public Optional<Person> findByNicknameOrEmail(String usernameOrEmail) {
         ensureSchema();
-        String sql = "SELECT TOP 1 ID, nickname, name, surname, email, password, isBanned, banReason, role, allowMessages, isVerified, bio, createdAt, showWatchHistory, showLists, showComments, showRequests, isProfilePublic, blAvatarFrame AS avatarFrame, blProfileTitle AS profileTitle, blFrameColor AS frameColor, blBannerTheme AS bannerTheme, blBannerColor1 AS bannerColor1, blBannerColor2 AS bannerColor2, blNickColor AS nickColor, blNickGlow AS nickGlow FROM [Person] WHERE nickname = ? OR email = ?";
+        String sql = "SELECT TOP 1 ID, nickname, name, surname, email, password, isBanned, banReason, role, allowMessages, isVerified, bio, createdAt, showWatchHistory, showLists, showComments, showRequests, isProfilePublic, blAvatarFrame AS avatarFrame, blProfileTitle AS profileTitle, blFrameColor AS frameColor, blBannerTheme AS bannerTheme, blBannerColor1 AS bannerColor1, blBannerColor2 AS bannerColor2, blNickColor AS nickColor, blNickGlow AS nickGlow, isDeleted, deletedAt, deletionScheduledFor FROM [Person] WHERE nickname = ? OR email = ?";
         List<Person> list = jdbcTemplate.query(sql, (rs, rowNum) -> mapFullPerson(rs), usernameOrEmail, usernameOrEmail);
 
         return list.isEmpty() ? Optional.empty() : Optional.of(list.getFirst());
@@ -437,6 +568,14 @@ public class PersonRepository {
         p.setBannerColor2(rs.getString("bannerColor2"));
         p.setNickColor(rs.getString("nickColor"));
         p.setNickGlow(rs.getString("nickGlow"));
+        try {
+            Object delObj = rs.getObject("isDeleted");
+            p.setDeleted(delObj != null && rs.getBoolean("isDeleted"));
+            java.sql.Timestamp delTs = rs.getTimestamp("deletedAt");
+            if (delTs != null) p.setDeletedAt(delTs.toInstant());
+            java.sql.Timestamp schedTs = rs.getTimestamp("deletionScheduledFor");
+            if (schedTs != null) p.setDeletionScheduledFor(schedTs.toInstant());
+        } catch (Exception ignored) {}
         return p;
     }
 
@@ -448,10 +587,10 @@ public class PersonRepository {
             String sql = """
                 SELECT TOP 1 P.ID, P.nickname, P.name, P.surname, P.email, P.isBanned, P.banReason, P.role, P.allowMessages, P.isVerified, P.bio, P.createdAt, P.showWatchHistory, P.showLists, P.showComments, P.showRequests, P.isProfilePublic, P.blAvatarFrame AS avatarFrame, P.blProfileTitle AS profileTitle, P.blFrameColor AS frameColor, P.blBannerTheme AS bannerTheme, P.blBannerColor1 AS bannerColor1, P.blBannerColor2 AS bannerColor2, P.blNickColor AS nickColor, P.blNickGlow AS nickGlow
                 FROM [Person] P
-                WHERE P.cookie = ? OR EXISTS (
+                WHERE ISNULL(P.isDeleted, 0) = 0 AND (P.cookie = ? OR EXISTS (
                     SELECT 1 FROM [dbo].[UserSession] US
                     WHERE US.UserId = P.ID AND US.Token = ?
-                )
+                ))
             """;
             return jdbcTemplate.queryForMap(sql, cookieUuid, cookieUuid);
         } catch (Exception e) {
@@ -607,6 +746,7 @@ public class PersonRepository {
                 "WHERE (nickname LIKE ? OR name LIKE ? OR surname LIKE ?) " +
                 "AND (allowMessages = 1 OR allowMessages IS NULL) " +
                 "AND (isBanned = 0 OR isBanned IS NULL) " +
+                "AND (isDeleted = 0 OR isDeleted IS NULL) " +
                 "AND nickname != ? " +
                 "ORDER BY nickname ASC";
         String searchPattern = "%" + query + "%";
@@ -811,5 +951,182 @@ public class PersonRepository {
         ensureSchema();
         String sql = "UPDATE [Person] SET blAvatarFrame = ?, blProfileTitle = ?, blFrameColor = ?, blBannerTheme = ?, blBannerColor1 = ?, blBannerColor2 = ?, blNickColor = ?, blNickGlow = ? WHERE ID = ?";
         jdbcTemplate.update(sql, avatarFrame, profileTitle, frameColor, bannerTheme, bannerColor1, bannerColor2, nickColor, nickGlow, userId.toString());
+    }
+
+    public Map<String, Object> softDeleteAccount(UUID userId, String deletedBy, String reason, int graceDays) {
+        Map<String, Object> result = new HashMap<>();
+        if (userId == null) {
+            result.put("success", false);
+            result.put("message", "Geçersiz kullanıcı.");
+            return result;
+        }
+        ensureSchema();
+
+        Optional<Person> personOpt = findById(userId);
+        if (personOpt.isEmpty()) {
+            result.put("success", false);
+            result.put("message", "Kullanıcı bulunamadı.");
+            return result;
+        }
+
+        Person person = personOpt.get();
+        String actor = (deletedBy == null || deletedBy.isBlank()) ? "SELF" : deletedBy.trim().toUpperCase();
+        String cleanReason = (reason == null || reason.isBlank()) ? null : reason.trim();
+        if (cleanReason != null && cleanReason.length() > 500) {
+            cleanReason = cleanReason.substring(0, 500);
+        }
+
+        int effectiveGraceDays = Math.max(0, graceDays);
+        boolean isRecoverable = effectiveGraceDays > 0;
+        String status = isRecoverable ? "PENDING_DELETION" : "DELETED";
+
+        try { jdbcTemplate.update("DELETE FROM [dbo].[UserSession] WHERE UserId = ?", userId); } catch (Exception ignored) {}
+        try { jdbcTemplate.update("DELETE FROM [dbo].[SsoTicket] WHERE UserId = ?", userId); } catch (Exception ignored) {}
+        try { jdbcTemplate.update("DELETE FROM [dbo].[VerificationCode] WHERE ID = ?", userId); } catch (Exception ignored) {}
+        try { jdbcTemplate.update("DELETE FROM [dbo].[PushSubscriptions] WHERE UserId = ?", userId); } catch (Exception ignored) {}
+        try { jdbcTemplate.update("DELETE FROM [dbo].[PushOutbox] WHERE UserId = ?", userId); } catch (Exception ignored) {}
+
+        jdbcTemplate.update(
+                "UPDATE [Person] SET isDeleted = 1, deletedAt = GETDATE(), deletionScheduledFor = DATEADD(DAY, ?, GETDATE()), cookie = NULL WHERE ID = ?",
+                effectiveGraceDays, userId.toString());
+
+        jdbcTemplate.update(
+                "UPDATE [dbo].[DeletedAccounts] SET RecoveryToken = NULL, RecoveryTokenExpiresAt = NULL WHERE UserId = ? AND Status = 'PENDING_DELETION'",
+                userId);
+
+        java.sql.Timestamp originalCreatedTs = person.getCreatedAt() != null ? java.sql.Timestamp.from(person.getCreatedAt()) : null;
+        jdbcTemplate.update("""
+                INSERT INTO [dbo].[DeletedAccounts]
+                    ([UserId], [Nickname], [Name], [Surname], [Email], [Role], [IsVerified], [IsBanned], [BanReason], [Bio],
+                     [OriginalCreatedAt], [DeletedAt], [RecoveryDeadline], [FinalizedAt], [DeletedBy], [DeletedReason], [Status])
+                VALUES
+                    (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, GETDATE(), DATEADD(DAY, ?, GETDATE()),
+                     CASE WHEN ? = 0 THEN GETDATE() ELSE NULL END, ?, ?, ?)
+                """,
+                userId, person.getNickname(), person.getName(), person.getSurname(), person.getEmail(),
+                person.getRole(), person.isVerified() ? 1 : 0, person.isBanned() ? 1 : 0, person.getBanReason(),
+                person.getBio(), originalCreatedTs, effectiveGraceDays, effectiveGraceDays, actor, cleanReason, status);
+
+        result.put("success", true);
+        result.put("graceDays", effectiveGraceDays);
+        result.put("recoveryDeadline", Instant.now().plusSeconds(effectiveGraceDays * 86400L).toString());
+        result.put("message", isRecoverable
+                ? "Hesabınız silinme sürecine alındı ve silinen hesaplar arşivine kaydedildi. " + effectiveGraceDays + " gün içinde tekrar giriş yaparak hesabınızı kurtarabilirsiniz."
+                : "Hesap silinen hesaplar arşivine taşındı.");
+        return result;
+    }
+
+    private UUID issueRecoveryToken(UUID userId) {
+        ensureSchema();
+        UUID token = UUID.randomUUID();
+        int updated = jdbcTemplate.update("""
+                UPDATE [dbo].[DeletedAccounts]
+                SET RecoveryToken = ?, RecoveryTokenExpiresAt = DATEADD(MINUTE, ?, GETDATE())
+                WHERE ID = (
+                    SELECT TOP 1 ID FROM [dbo].[DeletedAccounts]
+                    WHERE UserId = ? AND Status = 'PENDING_DELETION'
+                    ORDER BY DeletedAt DESC
+                )
+                """, token, RECOVERY_TOKEN_TTL_MINUTES, userId);
+
+        if (updated == 0) {
+            findById(userId).ifPresent(person -> {
+                java.sql.Timestamp originalCreatedTs = person.getCreatedAt() != null ? java.sql.Timestamp.from(person.getCreatedAt()) : null;
+                java.sql.Timestamp deletedTs = person.getDeletedAt() != null ? java.sql.Timestamp.from(person.getDeletedAt()) : new java.sql.Timestamp(System.currentTimeMillis());
+                java.sql.Timestamp deadlineTs = person.getDeletionScheduledFor() != null ? java.sql.Timestamp.from(person.getDeletionScheduledFor()) : new java.sql.Timestamp(System.currentTimeMillis() + DEFAULT_RECOVERY_GRACE_DAYS * 86400_000L);
+                jdbcTemplate.update("""
+                        INSERT INTO [dbo].[DeletedAccounts]
+                            ([UserId], [Nickname], [Name], [Surname], [Email], [Role], [IsVerified], [IsBanned], [BanReason], [Bio],
+                             [OriginalCreatedAt], [DeletedAt], [RecoveryDeadline], [DeletedBy], [Status], [RecoveryToken], [RecoveryTokenExpiresAt])
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SELF', 'PENDING_DELETION', ?, DATEADD(MINUTE, ?, GETDATE()))
+                        """,
+                        userId, person.getNickname(), person.getName(), person.getSurname(), person.getEmail(),
+                        person.getRole(), person.isVerified() ? 1 : 0, person.isBanned() ? 1 : 0, person.getBanReason(),
+                        person.getBio(), originalCreatedTs, deletedTs, deadlineTs, token, RECOVERY_TOKEN_TTL_MINUTES);
+            });
+        }
+        return token;
+    }
+
+    public Map<String, Object> recoverAccountByToken(String recoveryTokenStr, String platform) {
+        Map<String, Object> response = new HashMap<>();
+        if (recoveryTokenStr == null || recoveryTokenStr.isBlank()) {
+            response.put("success", false);
+            response.put("message", "Kurtarma anahtarı eksik.");
+            return response;
+        }
+        UUID recoveryToken;
+        try {
+            recoveryToken = UUID.fromString(recoveryTokenStr.trim());
+        } catch (IllegalArgumentException e) {
+            response.put("success", false);
+            response.put("message", "Geçersiz kurtarma anahtarı.");
+            return response;
+        }
+
+        ensureSchema();
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList("""
+                SELECT TOP 1 DA.ID AS RecordId, DA.UserId, P.nickname, ISNULL(P.isBanned, 0) AS isBanned, P.banReason
+                FROM [dbo].[DeletedAccounts] DA
+                INNER JOIN [dbo].[Person] P ON P.ID = DA.UserId
+                WHERE DA.RecoveryToken = ?
+                  AND DA.Status = 'PENDING_DELETION'
+                  AND DA.RecoveryTokenExpiresAt >= GETDATE()
+                  AND DA.RecoveryDeadline >= GETDATE()
+                  AND P.deletionScheduledFor >= GETDATE()
+                """, recoveryToken);
+
+        if (rows.isEmpty()) {
+            response.put("success", false);
+            response.put("message", "Kurtarma süresi dolmuş veya geçersiz. Lütfen tekrar giriş yapmayı deneyin.");
+            return response;
+        }
+
+        Map<String, Object> row = rows.getFirst();
+        UUID recordId = UUID.fromString(row.get("RecordId").toString());
+        UUID userId = UUID.fromString(row.get("UserId").toString());
+        String nickname = row.get("nickname") != null ? row.get("nickname").toString() : "";
+        Object bannedObj = row.get("isBanned");
+        boolean isBanned = Boolean.TRUE.equals(bannedObj) || (bannedObj instanceof Number n && n.intValue() == 1);
+
+        if (isBanned) {
+            jdbcTemplate.update(
+                    "UPDATE [dbo].[DeletedAccounts] SET RecoveryToken = NULL, RecoveryTokenExpiresAt = NULL WHERE ID = ?",
+                    recordId);
+            response.put("success", false);
+            response.put("isBanned", true);
+            response.put("banReason", row.get("banReason"));
+            response.put("message", row.get("banReason") != null ? row.get("banReason").toString() : "Hesabınız askıya alınmıştır.");
+            return response;
+        }
+
+        UUID newCookie = UUID.randomUUID();
+        jdbcTemplate.update(
+                "UPDATE [Person] SET isDeleted = 0, deletedAt = NULL, deletionScheduledFor = NULL, cookie = ? WHERE ID = ?",
+                newCookie, userId.toString());
+
+        jdbcTemplate.update(
+                "UPDATE [dbo].[DeletedAccounts] SET Status = 'RESTORED', RestoredAt = GETDATE(), RestoredBy = 'SELF', RecoveryToken = NULL, RecoveryTokenExpiresAt = NULL WHERE ID = ?",
+                recordId);
+
+        jdbcTemplate.update("""
+                INSERT INTO [dbo].[UserSession] ([UserId], [Token], [Platform], [CreatedAt], [LastActiveAt])
+                VALUES (?, ?, ?, GETDATE(), GETDATE())
+                """, userId, newCookie, platform != null ? platform : "bldizi");
+
+        response.put("success", true);
+        response.put("nickname", nickname);
+        response.put("cookie", newCookie.toString());
+        response.put("message", "Hesabınız başarıyla kurtarıldı! Tekrar hoş geldiniz.");
+        return response;
+    }
+
+    public int finalizeExpiredDeletedAccounts() {
+        ensureSchema();
+        return jdbcTemplate.update("""
+                UPDATE [dbo].[DeletedAccounts]
+                SET Status = 'DELETED', FinalizedAt = ISNULL(FinalizedAt, GETDATE()), RecoveryToken = NULL, RecoveryTokenExpiresAt = NULL
+                WHERE Status = 'PENDING_DELETION' AND RecoveryDeadline < GETDATE()
+                """);
     }
 }

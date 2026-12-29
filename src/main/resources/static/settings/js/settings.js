@@ -30,6 +30,7 @@ function initSettingsPage() {
                 initMessageToggles(userData.allowMessages);
                 setupProfilePhotoUpload(userData);
                 initThemeSelector();
+                initDeleteAccount();
             }
             hideLoadingScreen();
         })
@@ -976,5 +977,138 @@ function initThemeSelector() {
                 document.documentElement.setAttribute('data-theme', selectedTheme);
             }
         });
+    });
+}
+
+/**
+ * Initializes self-service account deletion modal and submission flow.
+ */
+function initDeleteAccount() {
+    const openBtn = document.getElementById('open-delete-account-modal-btn');
+    const modal = document.getElementById('delete-account-modal');
+    const closeBtn = document.getElementById('close-delete-account-modal');
+    const cancelBtn = document.getElementById('cancel-delete-account-btn');
+    const form = document.getElementById('delete-account-form');
+    const passwordInput = document.getElementById('delete-account-password');
+    const reasonInput = document.getElementById('delete-account-reason');
+    const confirmBtn = document.getElementById('confirm-delete-account-btn');
+    const messageEl = document.getElementById('delete-account-message');
+
+    if (!openBtn || !modal || !form) return;
+
+    const resetModal = () => {
+        if (passwordInput) passwordInput.value = '';
+        if (reasonInput) reasonInput.value = '';
+        if (messageEl) {
+            messageEl.style.display = 'none';
+            messageEl.textContent = '';
+        }
+        if (confirmBtn) {
+            confirmBtn.disabled = false;
+            confirmBtn.innerHTML = '<i class="fas fa-trash-can"></i> Evet, Hesabımı Sil';
+        }
+    };
+
+    const closeModal = () => {
+        modal.style.display = 'none';
+        resetModal();
+    };
+
+    openBtn.addEventListener('click', () => {
+        resetModal();
+        modal.style.display = 'flex';
+        setTimeout(() => {
+            if (passwordInput) passwordInput.focus();
+        }, 120);
+    });
+
+    if (closeBtn) closeBtn.addEventListener('click', closeModal);
+    if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
+
+    window.addEventListener('click', (e) => {
+        if (e.target === modal) {
+            closeModal();
+        }
+    });
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const password = passwordInput ? passwordInput.value : '';
+        const reason = reasonInput ? reasonInput.value.trim() : '';
+
+        if (!password) {
+            if (messageEl) {
+                messageEl.textContent = 'Lütfen onay için mevcut şifrenizi girin.';
+                messageEl.style.color = '#ff6b6b';
+                messageEl.style.display = 'block';
+            }
+            return;
+        }
+
+        if (confirmBtn) {
+            confirmBtn.disabled = true;
+            confirmBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> İşleniyor...';
+        }
+        if (messageEl) messageEl.style.display = 'none';
+
+        try {
+            const response = await fetch('/api/user/delete-account', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                body: JSON.stringify({ password, reason })
+            });
+            const data = await response.json();
+
+            if (response.ok && data.success) {
+                try {
+                    if (window.WebPushManager && typeof window.WebPushManager.unsubscribe === 'function') {
+                        await window.WebPushManager.unsubscribe().catch(() => {});
+                    }
+                } catch (pushErr) {
+                    console.warn('WebPush unsubscribe on delete failed:', pushErr);
+                }
+
+                localStorage.removeItem('wdiUserToken');
+                localStorage.removeItem('wdiUserNickname');
+                localStorage.removeItem('bldiziUserToken');
+                document.cookie = 'wdiAuth=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
+
+                if (messageEl) {
+                    messageEl.textContent = data.message || 'Hesabınız silinme sürecine alındı. 3 gün içinde tekrar giriş yaparak kurtarabilirsiniz.';
+                    messageEl.style.color = '#1ed760';
+                    messageEl.style.display = 'block';
+                }
+                if (confirmBtn) {
+                    confirmBtn.innerHTML = '<i class="fas fa-check"></i> Hesap Silindi';
+                }
+                if (cancelBtn) cancelBtn.disabled = true;
+
+                setTimeout(() => {
+                    window.location.href = '/';
+                }, 2500);
+            } else {
+                if (messageEl) {
+                    messageEl.textContent = data.message || 'Hesap silinemedi. Lütfen tekrar deneyin.';
+                    messageEl.style.color = '#ff6b6b';
+                    messageEl.style.display = 'block';
+                }
+                if (confirmBtn) {
+                    confirmBtn.disabled = false;
+                    confirmBtn.innerHTML = '<i class="fas fa-trash-can"></i> Evet, Hesabımı Sil';
+                }
+            }
+        } catch (err) {
+            console.error('Delete account error:', err);
+            if (messageEl) {
+                messageEl.textContent = 'Sunucu ile iletişim kurulamadı.';
+                messageEl.style.color = '#ff6b6b';
+                messageEl.style.display = 'block';
+            }
+            if (confirmBtn) {
+                confirmBtn.disabled = false;
+                confirmBtn.innerHTML = '<i class="fas fa-trash-can"></i> Evet, Hesabımı Sil';
+            }
+        }
     });
 }
