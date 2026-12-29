@@ -8,6 +8,7 @@ import com.ses.bldizi.service.BadgeService;
 import com.ses.bldizi.service.CommentModerationService;
 import com.ses.bldizi.service.NotificationService;
 import com.ses.bldizi.service.WebPushService;
+import com.ses.bldizi.service.WhatsAppAlertService;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
@@ -35,6 +36,9 @@ public class CommentController {
     private final BadgeRepository badgeRepository;
     private final PersonRepository personRepository;
     private final CommentModerationService commentModerationService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private WhatsAppAlertService whatsAppAlertService;
 
     public CommentController(CommentRepository commentRepository,
                              NotificationService notificationService,
@@ -213,6 +217,9 @@ public class CommentController {
             }
 
             if (uid != null && approvedImmediately) badgeService.evaluateUserBadges(uid);
+            if (whatsAppAlertService != null) {
+                whatsAppAlertService.notifyCommentIfAdminDirectedAsync(uid, id != null ? id.toString() : null, parentId, text);
+            }
 
             return ResponseEntity.ok().build();
         } catch (RuntimeException e) {

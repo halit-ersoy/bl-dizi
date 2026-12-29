@@ -6,6 +6,7 @@ import com.ses.bldizi.repository.MessageRepository;
 import com.ses.bldizi.repository.PersonRepository;
 import com.ses.bldizi.service.BadgeService;
 import com.ses.bldizi.service.WebPushService;
+import com.ses.bldizi.service.WhatsAppAlertService;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,6 +34,9 @@ public class MessageController {
 
     @Autowired(required = false)
     private SimpMessagingTemplate messagingTemplate;
+
+    @Autowired(required = false)
+    private WhatsAppAlertService whatsAppAlertService;
 
     @Autowired
     public MessageController(MessageRepository messageRepository, PersonRepository personRepository,
@@ -378,6 +382,9 @@ public class MessageController {
                 return ResponseEntity.notFound().build();
 
             messageRepository.reportUser(myId, them.get().getId(), reason, context);
+            if (whatsAppAlertService != null) {
+                whatsAppAlertService.notifyUserReportAsync(myId, them.get().getNickname(), reason, context);
+            }
             return ResponseEntity.ok(Map.of("success", true));
         } catch (Exception e) {
             return ResponseEntity.status(500).body(Map.of("success", false, "message", e.getMessage()));
