@@ -224,9 +224,11 @@ function renderHeroSection(series) {
     // Status Badge
     const statusTextEl = document.getElementById('series-status-text');
     const statusDotEl = document.querySelector('.series-poster-badge .status-dot');
+    const totalEps = (series.episodes && series.episodes.length) || series.totalEpisodes || 0;
     const isCompleted = series.finalStatus === 1;
+    const isUpcomingSeries = Boolean(series.isUpcoming) || (totalEps === 0 && !isCompleted);
     if (statusTextEl) {
-        statusTextEl.textContent = isCompleted ? 'Final Yaptı' : 'Devam Ediyor';
+        statusTextEl.textContent = isCompleted ? 'Final Yaptı' : (isUpcomingSeries ? 'Yüklenecek' : 'Devam Ediyor');
     }
     if (statusDotEl && !isCompleted) {
         statusDotEl.classList.add('ongoing');
@@ -238,7 +240,6 @@ function renderHeroSection(series) {
     const badgeCountry = document.getElementById('badge-country');
     const badgeLang = document.getElementById('badge-language');
 
-    const totalEps = (series.episodes && series.episodes.length) || series.totalEpisodes || 0;
     if (badgeType) badgeType.innerHTML = `<i class="fas fa-tv"></i> ${escapeHtml(seriesType)}`;
     if (badgeEp) badgeEp.innerHTML = `<i class="fas fa-film"></i> ${totalEps} Bölüm`;
     if (badgeCountry) {
@@ -544,7 +545,8 @@ function renderInfo(series, episodes) {
     if (genresEl) genresEl.textContent = series.category || 'Belirtilmemiş';
     if (countryEl) countryEl.textContent = formatCountry(series.country);
     if (langEl) langEl.textContent = series.language || 'Orijinal';
-    if (statusEl) statusEl.textContent = series.finalStatus === 1 ? 'Final Yaptı' : 'Devam Ediyor';
+    const isUpcomingSeries = Boolean(series.isUpcoming) || (episodes.length === 0 && series.finalStatus !== 1);
+    if (statusEl) statusEl.textContent = series.finalStatus === 1 ? 'Final Yaptı' : (isUpcomingSeries ? 'Yüklenecek' : 'Devam Ediyor');
     if (epEl) epEl.textContent = `${episodes.length} Bölüm`;
 }
 

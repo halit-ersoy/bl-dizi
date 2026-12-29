@@ -16,7 +16,7 @@ body {
     color: var(--text-primary, #ffffff);
     font-family: 'Montserrat', sans-serif;
     margin: 0;
-    padding-top: 80px; /* For fixed top bar */
+    padding-top: 0; /* Hero backdrop extends seamlessly behind fixed top bar */
     min-height: 100vh;
     display: flex;
     flex-direction: column;
@@ -38,7 +38,7 @@ body {
     display: flex;
     align-items: center;
     overflow: hidden;
-    padding: 50px 48px 45px;
+    padding: 114px 48px 45px;
 }
 
 /* Atmospheric Backdrop Layers */
@@ -483,7 +483,7 @@ body {
 /* --- Sticky Tabs Nav Bar --- */
 .series-tabs-nav {
     position: sticky;
-    top: 72px; /* Fixed right below the 72px watch top bar */
+    top: 64px; /* Fixed right below the 64px top bar */
     z-index: 900;
     background: rgba(12, 12, 16, 0.92);
     backdrop-filter: blur(20px);
@@ -1089,7 +1089,7 @@ footer {
 /* --- Responsive Adjustments --- */
 @media (max-width: 960px) {
     .series-hero {
-        padding: 40px 24px 30px;
+        padding: 104px 24px 30px;
     }
 
     .series-hero-inner {
@@ -1129,11 +1129,11 @@ footer {
 
 @media (max-width: 600px) {
     body {
-        padding-top: 64px;
+        padding-top: 0;
     }
 
     .series-hero {
-        padding: 24px 16px 20px;
+        padding: 88px 16px 20px;
         min-height: auto;
     }
 
@@ -1146,7 +1146,7 @@ footer {
     }
 
     .series-tabs-nav {
-        top: 60px;
+        top: 64px;
     }
 
     .series-tabs-container {
@@ -1198,6 +1198,12 @@ footer {
 
     .info-value {
         text-align: left;
+    }
+}
+
+@media (max-width: 480px) {
+    .series-tabs-nav {
+        top: 50px;
     }
 }
 

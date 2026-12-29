@@ -236,7 +236,8 @@ public class SeriesController {
         response.put("id", seriesIdStr);
         response.put("name", series.get("name"));
         response.put("title", series.get("name"));
-        response.put("summary", series.get("Summary"));
+        String summary = upcomingMetadataService.ensureTurkishAndPersistForSeries(uid, (String) series.get("Summary"));
+        response.put("summary", summary);
         response.put("category", series.get("Category"));
         response.put("language", series.get("Language"));
         response.put("country", series.get("Country"));
