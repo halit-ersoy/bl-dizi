@@ -33,7 +33,7 @@
         rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-    <link rel="stylesheet" href="/homepage/css/main.css?v=20261229-1">
+    <link rel="stylesheet" href="/homepage/css/main.css?v=20261229-2">
     <script src="/homepage/js/devtools-protection.js"></script>
     <script type="application/ld+json">
     {
@@ -180,7 +180,9 @@
     </section>
     <section class="section weekly-best-content weekly-best-section">
         <div class="section-header">
-            <h2>HAFTANIN EN İYİLERİ</h2>
+            <h2 class="weekly-best-rotator" id="weekly-best-heading" title="Listeyi değiştirmek için tıklayın">
+                <span class="weekly-best-heading-text" id="weekly-best-heading-text">HAFTANIN EN İYİLERİ</span>
+            </h2>
             <div class="section-actions">
                 <div class="weekly-best-toggle">
                     <button id="weekly-tv-toggle" class="weekly-toggle-btn active">Diziler</button>
@@ -537,47 +539,6 @@
         </div>
     </div>
 
-    <!-- AI Disclaimer (Beta / Deneme Aşaması) Modal -->
-    <div class="ai-modal-backdrop" id="ai-disclaimer-backdrop" style="display: none;">
-        <div class="ai-modal-dialog ai-disclaimer-dialog">
-            <div class="ai-modal-header">
-                <div class="ai-modal-title">
-                    <i class="fas fa-flask ai-flask-icon"></i>
-                    <span>Deneysel Özellik</span>
-                    <span class="ai-disclaimer-pill">Beta</span>
-                </div>
-                <button class="ai-modal-close" id="ai-disclaimer-close" aria-label="Kapat">
-                    <i class="fas fa-times"></i>
-                </button>
-            </div>
-            <div class="ai-modal-body ai-disclaimer-body">
-                <div class="ai-disclaimer-icon-wrapper">
-                    <i class="fas fa-triangle-exclamation ai-disclaimer-warn-icon"></i>
-                </div>
-                <h3 class="ai-disclaimer-heading">Yapay Zeka ile Öneri Sistemi</h3>
-                <div class="ai-disclaimer-text">
-                    <p>
-                        Bu özellik henüz <strong>deneme aşamasındadır</strong>. Yapay zeka modelleri ve öneri algoritmalarımız sürekli olarak geliştirilmektedir.
-                    </p>
-                    <div class="ai-disclaimer-highlight">
-                        <i class="fas fa-circle-exclamation"></i>
-                        <span>Sistem deneme sürecinde olduğu için zaman zaman <strong>sık sık hatalar alınabilir, beklenmeyen sonuçlar çıkabilir</strong> veya yanıt gecikebilir.</span>
-                    </div>
-                    <p class="ai-disclaimer-subnote">
-                        Aklınızdaki hissi veya modu yazarak arama yapabilirsiniz.
-                    </p>
-                </div>
-                <div class="ai-disclaimer-actions">
-                    <button type="button" class="ai-disclaimer-btn-cancel" id="ai-disclaimer-cancel">Vazgeç</button>
-                    <button type="button" class="ai-disclaimer-btn-confirm" id="ai-disclaimer-confirm">
-                        <i class="fas fa-check"></i>
-                        <span>Tamam</span>
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
-
     <!-- AI Vibe Search Modal -->
     <div class="ai-modal-backdrop" id="ai-modal-backdrop" style="display: none;">
         <div class="ai-modal-dialog">
@@ -585,7 +546,6 @@
                 <div class="ai-modal-title">
                     <i class="fas fa-wand-magic-sparkles ai-sparkle-icon"></i>
                     <span>AI Mood & Vibe Arama</span>
-                    <span class="ai-beta-tag">BETA</span>
                 </div>
                 <button class="ai-modal-close" id="ai-modal-close" aria-label="Kapat">
                     <i class="fas fa-times"></i>
@@ -621,7 +581,7 @@
     </div>
 
     <script src="/elements/heartbeat.js?v=20261216-4"></script>
-    <script type="module" src="/homepage/js/main.js?v=20261216-4"></script>
+    <script type="module" src="/homepage/js/main.js?v=20261229-2"></script>
     <script src="/homepage/js/updateNotes.js?v=1"></script>
 </body>
 

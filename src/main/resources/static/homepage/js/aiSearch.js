@@ -1,4 +1,4 @@
-// AI Mood & Vibe Search Module with Beta Disclaimer & 1-Minute Cooldown
+// AI Mood & Vibe Search Module with 1-Minute Cooldown
 
 export function initAiSearch() {
     const aiBtn = document.getElementById('ai-vibe-btn');
@@ -10,12 +10,6 @@ export function initAiSearch() {
     const resultsContainer = document.getElementById('ai-results');
     const vibeChips = document.querySelectorAll('.ai-chip');
 
-    // Disclaimer (Deneme Aşaması) Elements
-    const disclaimerBackdrop = document.getElementById('ai-disclaimer-backdrop');
-    const disclaimerClose = document.getElementById('ai-disclaimer-close');
-    const disclaimerCancel = document.getElementById('ai-disclaimer-cancel');
-    const disclaimerConfirm = document.getElementById('ai-disclaimer-confirm');
-
     // 1-minute (60 seconds) Cooldown Between Prompts
     const COOLDOWN_SECONDS = 60;
     let cooldownTimer = null;
@@ -24,61 +18,28 @@ export function initAiSearch() {
         return;
     }
 
-    // 1. Button Click -> Show Disclaimer First
+    // 1. Button Click -> Open AI Vibe Search Modal Directly
     aiBtn.addEventListener('click', (e) => {
         e.preventDefault();
-        if (disclaimerBackdrop) {
-            openDisclaimer();
-        } else {
-            openModal();
-        }
+        openModal();
     });
 
-    // 2. Disclaimer "Tamam" Click -> Open AI Vibe Search Screen
-    if (disclaimerConfirm) {
-        disclaimerConfirm.addEventListener('click', () => {
-            closeDisclaimer();
-            openModal();
-        });
-    }
-
-    // 3. Disclaimer Close / Cancel Click
-    if (disclaimerClose) {
-        disclaimerClose.addEventListener('click', closeDisclaimer);
-    }
-    if (disclaimerCancel) {
-        disclaimerCancel.addEventListener('click', closeDisclaimer);
-    }
-
-    // 4. Close on click outside disclaimer dialog
-    if (disclaimerBackdrop) {
-        disclaimerBackdrop.addEventListener('click', (e) => {
-            if (e.target === disclaimerBackdrop) {
-                closeDisclaimer();
-            }
-        });
-    }
-
-    // 5. AI Search Modal Close Button
+    // 2. AI Search Modal Close Button
     if (modalClose) {
         modalClose.addEventListener('click', closeModal);
     }
 
-    // 6. Close on click outside AI search dialog
+    // 3. Close on click outside AI search dialog
     modalBackdrop.addEventListener('click', (e) => {
         if (e.target === modalBackdrop) {
             closeModal();
         }
     });
 
-    // 7. Close on Escape key
+    // 4. Close on Escape key
     document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-            if (disclaimerBackdrop && disclaimerBackdrop.classList.contains('active')) {
-                closeDisclaimer();
-            } else if (modalBackdrop.classList.contains('active')) {
-                closeModal();
-            }
+        if (e.key === 'Escape' && modalBackdrop.classList.contains('active')) {
+            closeModal();
         }
     });
 
@@ -192,25 +153,6 @@ export function initAiSearch() {
         }, 1000);
     }
 
-    function openDisclaimer() {
-        if (!disclaimerBackdrop) return;
-        disclaimerBackdrop.style.display = 'flex';
-        void disclaimerBackdrop.offsetWidth;
-        disclaimerBackdrop.classList.add('active');
-        document.body.style.overflow = 'hidden';
-    }
-
-    function closeDisclaimer() {
-        if (!disclaimerBackdrop) return;
-        disclaimerBackdrop.classList.remove('active');
-        if (!modalBackdrop.classList.contains('active')) {
-            document.body.style.overflow = '';
-        }
-        setTimeout(() => {
-            disclaimerBackdrop.style.display = 'none';
-        }, 300);
-    }
-
     function openModal() {
         modalBackdrop.style.display = 'flex';
         void modalBackdrop.offsetWidth;
@@ -230,9 +172,7 @@ export function initAiSearch() {
 
     function closeModal() {
         modalBackdrop.classList.remove('active');
-        if (!disclaimerBackdrop || !disclaimerBackdrop.classList.contains('active')) {
-            document.body.style.overflow = '';
-        }
+        document.body.style.overflow = '';
         setTimeout(() => {
             modalBackdrop.style.display = 'none';
         }, 300);

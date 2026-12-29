@@ -6,7 +6,7 @@ import { initHeroHockey } from './heroHockey.js?v=1';
 import { initContentCarousels } from './contentCarousel.js?v=2';
 import { initNewSoapOperasSection } from './newSoapOperasSection.js?v=4';
 import { initNewMoviesSection } from './newMoviesSection.js?v=4';
-import { initWeeklyBestSection } from './weeklyBestSection.js?v=3';
+import { initWeeklyBestSection } from './weeklyBestSection.js?v=20261229-1';
 import { initLogin } from './login.js?v=2';
 import { initRegister } from './register.js?v=2';
 import { initForgotPass } from './forgot-pass.js?v=2';
@@ -17,7 +17,7 @@ import { initCalendar } from "./calendar.js?v=2";
 import { initNotifications } from "./notifications.js?v=2";
 import { initFeedback } from "./feedback.js?v=2";
 import { initMessagingManager } from "./messagingManager.js?v=20261216-4";
-import { initAiSearch } from "./aiSearch.js?v=1";
+import { initAiSearch } from "./aiSearch.js?v=20261229-1";
 
 let loadingScreenHidden = false;
 
