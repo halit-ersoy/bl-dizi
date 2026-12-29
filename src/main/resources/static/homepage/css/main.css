@@ -1,10 +1,10 @@
 /* main.css */
 
 /* 1) Temel reset ve global ayarlar */
-@import url('../../elements/base.css');
+@import url('../../elements/base.css?v=20261229-1');
 
 /* 2) Header */
-@import url('../../elements/header.css');
+@import url('../../elements/header.css?v=20261229-1');
 
 /* AI Search Styles */
 @import url('../../elements/ai-search.css?v=5');
@@ -23,7 +23,7 @@
 @import url('../../elements/footer.css');
 
 /* 7) Carousel */
-@import url('carousel.css');
+@import url('carousel.css?v=20261229-1');
 
 /* 8) Animations */
 @import url('../../elements/animations.css');
@@ -60,4 +60,4 @@
 @import url('update-notes.css');
 
 /* 18) Final Responsive Priority */
-@import url('responsive.css');
+@import url('responsive.css?v=20261229-1');
