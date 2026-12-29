@@ -150,24 +150,27 @@ export function initCommentsSection(videoId) {
         }
     }
 
-    function renderCommentRecursive(comment, container) {
-        const el = createCommentElement(comment);
-        container.appendChild(el);
+    function renderCommentRecursive(comment, container, depth = 0, parentNickname = null) {
+        const thread = document.createElement('div');
+        thread.className = 'comment-thread';
+        thread.dataset.depth = String(depth);
+
+        const el = createCommentElement(comment, depth, parentNickname);
+        thread.appendChild(el);
 
         if (comment.replies && comment.replies.length > 0) {
-            let repliesContainer = el.querySelector('.replies-container');
-            if (!repliesContainer) {
-                repliesContainer = document.createElement('div');
-                repliesContainer.className = 'replies-container';
-                el.appendChild(repliesContainer);
-            }
+            const repliesContainer = document.createElement('div');
+            repliesContainer.className = 'replies-container';
             comment.replies.forEach(reply => {
-                renderCommentRecursive(reply, repliesContainer);
+                renderCommentRecursive(reply, repliesContainer, depth + 1, comment.nickname || 'Kullanıcı');
             });
+            thread.appendChild(repliesContainer);
         }
+
+        container.appendChild(thread);
     }
 
-    function createCommentElement(c) {
+    function createCommentElement(c, depth = 0, parentNickname = null) {
         const card = document.createElement('div');
         card.className = 'comment-card';
         card.id = `comment-${c.id}` ;
@@ -242,12 +245,17 @@ export function initCommentsSection(videoId) {
             `).join('')
             : '';
 
+        const replyToHtml = (depth >= 2 && parentNickname)
+            ? `<div class="reply-to-label"><i class="fas fa-reply"></i> @${escapeHtml(parentNickname)}</div>`
+            : '';
+
         card.innerHTML = `
           <div class="comment-header">
             <a href="${profileUrl}" style="text-decoration: none; color: inherit; cursor: pointer;" title="Profili görüntüle">${profileImg}</a>
             <div class="comment-user"><a href="${profileUrl}" class="user-nickname" style="${nickInlineStyle}" title="Profili görüntüle">${safeNickname}${verifiedBadge}</a>${showcaseBadgesHtml} ${badgeHtml}</div>
             <div class="comment-date">${dateStr}</div>
           </div>
+          ${replyToHtml}
           ${contentHtml}
           <div class="comment-actions">
             <button class="action-button like-btn ${c.likedByCurrentUser ? 'liked' : ''}" data-id="${c.id}" ${!isLoggedIn ? 'title="Giriş yapmalısınız"' : ''}>

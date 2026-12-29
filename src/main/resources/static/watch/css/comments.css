@@ -159,12 +159,16 @@
     border: 1px solid rgba(255, 255, 255, 0.06);
     border-radius: 14px;
     padding: 18px 20px;
-    margin-bottom: 16px;
+    margin-bottom: 14px;
     box-shadow: 0 4px 15px rgba(0, 0, 0, 0.25);
     transition: all 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
     transform: translateY(15px);
     opacity: 0;
     animation: commentSlideIn 0.45s forwards;
+    box-sizing: border-box;
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
 }
 
 .comment-card:hover {
@@ -184,8 +188,11 @@
 .comment-header {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     margin-bottom: 12px;
-    gap: 12px;
+    row-gap: 6px;
+    column-gap: 10px;
+    min-width: 0;
 }
 
 .comment-user {
@@ -194,7 +201,10 @@
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 5px;
+    row-gap: 4px;
+    column-gap: 6px;
+    min-width: 0;
+    flex: 1 1 auto;
 }
 
 .user-nickname {
@@ -223,6 +233,8 @@
     align-items: center;
     gap: 4px;
     margin-left: auto;
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .comment-date::before {
@@ -236,14 +248,35 @@
     line-height: 1.7;
     font-size: 14.5px;
     word-wrap: break-word;
+    overflow-wrap: anywhere;
     white-space: normal;
     max-width: 100%;
 }
 
+.reply-to-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--primary-color);
+    opacity: 0.9;
+    margin-bottom: 6px;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.reply-to-label i {
+    font-size: 10px;
+}
+
 .comment-actions {
     display: flex;
+    flex-wrap: wrap;
     margin-top: 14px;
-    gap: 14px;
+    gap: 8px 10px;
     opacity: 0.9;
     transition: all 0.25s ease;
 }
@@ -261,6 +294,8 @@
     transition: all 0.2s ease;
     font-size: 12.5px;
     font-family: inherit;
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .action-button:hover {
@@ -344,17 +379,97 @@
     }
 }
 
-/* Threaded replies indentation */
+/* Threaded replies indentation (capped depth so deep replies never squeeze cards) */
+.comment-thread {
+    min-width: 0;
+    max-width: 100%;
+}
+
 .replies-container {
-    margin-left: 45px;
-    border-left: 2px solid rgba(255, 255, 255, 0.08);
+    margin-left: 28px;
+    border-left: 2px solid rgba(255, 255, 255, 0.1);
     padding-left: 14px;
-    margin-top: 12px;
+    margin-top: 10px;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.replies-container .replies-container {
+    margin-left: 20px;
+    padding-left: 12px;
+}
+
+.replies-container .replies-container .replies-container {
+    margin-left: 0;
+    padding-left: 0;
+    border-left: none;
 }
 
 @media (max-width: 768px) {
+    .comment-card {
+        padding: 13px 13px;
+        margin-bottom: 10px;
+        border-radius: 12px;
+    }
+
+    .comment-header {
+        row-gap: 4px;
+        column-gap: 8px;
+        margin-bottom: 10px;
+    }
+
+    .comment-header .user-avatar {
+        width: 36px;
+        height: 36px;
+        font-size: 14px;
+        margin-bottom: 0;
+    }
+
+    .comment-date {
+        order: 3;
+        width: 100%;
+        margin-left: 0;
+        font-size: 11px;
+    }
+
+    .comment-content {
+        font-size: 13.5px;
+        line-height: 1.55;
+    }
+
+    .comment-actions {
+        margin-top: 10px;
+        gap: 6px 8px;
+    }
+
+    .action-button {
+        padding: 5px 10px;
+        font-size: 12px;
+        gap: 5px;
+    }
+
     .replies-container {
-        margin-left: 16px;
+        margin-left: 8px;
+        padding-left: 10px;
+        border-left: 2px solid rgba(var(--primary-rgb), 0.28);
+        margin-top: 8px;
+    }
+
+    .replies-container .comment-card {
+        padding: 11px 11px;
+        background: rgba(255, 255, 255, 0.03);
+    }
+
+    /* Cap indentation after level 1 on mobile so deep threads keep full readable width */
+    .replies-container .replies-container {
+        margin-left: 0;
+        padding-left: 0;
+        border-left: none;
+    }
+
+    .replies-container .replies-container .comment-card {
+        border-left: 2px solid rgba(var(--primary-rgb), 0.35);
     }
 }
 
@@ -575,19 +690,21 @@
 .developer-badge {
     font-size: 10px;
     font-weight: 800;
-    padding: 3px 12px;
+    padding: 3px 10px;
     border-radius: 50px;
-    margin-left: 10px;
+    margin-left: 0;
     vertical-align: middle;
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    letter-spacing: 0.8px;
+    letter-spacing: 0.6px;
     text-transform: uppercase;
     position: relative;
     overflow: hidden;
     border: 1px solid rgba(255, 255, 255, 0.2);
     transition: all 0.3s ease;
+    max-width: 100%;
+    white-space: nowrap;
 }
 
 .admin-badge {
