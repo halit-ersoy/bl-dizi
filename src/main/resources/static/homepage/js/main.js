@@ -1,7 +1,7 @@
-﻿import { initStreamLiveScheduleBadge } from "./streamLiveScheduleBadge.js?v=1";
+import { initStreamLiveScheduleBadge } from "./streamLiveScheduleBadge.js?v=1";
 import { initHeaderScroll } from './headerScroll.js?v=2';
 import { initHeroCarousel } from './heroCarousel.js?v=7';
-import { initHeroSnow } from './heroSnow.js?v=1';
+import { initHeroSnow } from './heroSnow.js?v=20261230-1';
 import { initHeroHockeyLoader } from './heroHockeyLoader.js?v=1';
 import { initContentCarousels } from './contentCarousel.js?v=2';
 import { initNewSoapOperasSection } from './newSoapOperasSection.js?v=4';
@@ -19,50 +19,69 @@ import { initFeedback } from "./feedback.js?v=2";
 import { initMessagingManager } from "./messagingManager.js?v=20261216-4";
 import { initAiSearch } from "./aiSearch.js?v=20261229-1";
 
-let loadingScreenHidden = false;
-
-function hideLoadingScreen() {
-    if (loadingScreenHidden) return;
-    loadingScreenHidden = true;
-    const loadingScreen = document.getElementById('loading-screen');
-    if (loadingScreen) {
-        loadingScreen.classList.add('fade-out');
-        setTimeout(() => {
-            loadingScreen.remove();
-        }, 800);
+function runWhenIdle(fn, fallbackMs = 1200) {
+    if ('requestIdleCallback' in window) {
+        window.requestIdleCallback(fn, { timeout: fallbackMs });
+    } else {
+        setTimeout(fn, fallbackMs);
     }
 }
 
-window.addEventListener('load', hideLoadingScreen);
+function observeSectionOnce(selector, initFn) {
+    const el = document.querySelector(selector);
+    if (!el || typeof initFn !== 'function') return;
+    if (!('IntersectionObserver' in window)) {
+        runWhenIdle(initFn, 600);
+        return;
+    }
+    let started = false;
+    const trigger = () => {
+        if (started) return;
+        started = true;
+        observer.disconnect();
+        initFn();
+    };
+    const observer = new IntersectionObserver((entries) => {
+        if (entries.some(e => e.isIntersecting)) {
+            trigger();
+        }
+    }, { rootMargin: '400px 0px' });
+    observer.observe(el);
+    runWhenIdle(trigger, 4000);
+}
 
 document.addEventListener('DOMContentLoaded', () => {
+    // Critical above-the-fold UI & hero
     initHeaderScroll();
     initSearchExpansion();
     initHeaderInteractions();
-    const heroPromise = initHeroCarousel();
+    initHeroCarousel();
     initHeroSnow();
     initHeroHockeyLoader();
-    const safetyTimeout = setTimeout(hideLoadingScreen, 1500);
-    Promise.resolve(heroPromise).finally(() => {
-        clearTimeout(safetyTimeout);
-        requestAnimationFrame(hideLoadingScreen);
-    });
     initContentCarousels();
-    initFeaturedContent();
-    initNewSoapOperasSection();
-    initNewMoviesSection();
     initWeeklyBestSection();
-    initLoadedEpisodesSection();
+
+    // Below-the-fold sections (load as user scrolls near them or when idle)
+    observeSectionOnce('.upcoming-episodes-section', initLoadedEpisodesSection);
+    observeSectionOnce('.featured-content', initFeaturedContent);
+    observeSectionOnce('.new-soap-operas', initNewSoapOperasSection);
+    observeSectionOnce('.new-movies', initNewMoviesSection);
+
+    // Lightweight auth & UI controls
     initLogin();
     initRegister();
     initForgotPass();
-    initCalendar();
     initNotifications();
     initFeedback();
-    initMessagingManager();
     initAnnouncement();
     initAiSearch();
     initStreamLiveScheduleBadge();
+
+    // Non-critical background modules deferred until idle
+    runWhenIdle(() => {
+        initCalendar();
+        initMessagingManager();
+    }, 1500);
 });
 
 function initAnnouncement() {
