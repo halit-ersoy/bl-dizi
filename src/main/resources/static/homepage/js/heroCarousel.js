@@ -1,5 +1,24 @@
 import { handleImageSkeleton } from '../../elements/userLogged.js';
 
+let hlsLoadPromise = null;
+function ensureHlsLoaded() {
+    if (window.Hls) return Promise.resolve(window.Hls);
+    if (!hlsLoadPromise) {
+        hlsLoadPromise = new Promise((resolve, reject) => {
+            const s = document.createElement('script');
+            s.src = 'https://cdn.jsdelivr.net/npm/hls.js@latest';
+            s.async = true;
+            s.onload = () => resolve(window.Hls);
+            s.onerror = () => {
+                hlsLoadPromise = null;
+                reject(new Error('hls.js load failed'));
+            };
+            document.head.appendChild(s);
+        });
+    }
+    return hlsLoadPromise;
+}
+
 export function initHeroCarousel() {
     // Elements and state for carousel
     const heroSection = document.querySelector('.hero');
@@ -206,43 +225,53 @@ export function initHeroCarousel() {
             const mp4Url = `/media/video/${heroId}`;
 
             if (currentVideo.dataset.hlsInitialized !== 'true') {
-                console.log(`[Hero Autoplay] Initializing video for slide ${index}, heroId: ${heroId}`);
-                if (window.Hls && Hls.isSupported()) {
-                    const hls = new Hls({
-                        maxMaxBufferLength: 10,
-                        enableWorker: true
-                    });
-                    hls.loadSource(playlistUrl);
-                    hls.attachMedia(currentVideo);
-                    hls.on(Hls.Events.MANIFEST_PARSED, () => {
-                        currentVideo.play().catch(e => {
-                            if (e.name !== 'AbortError') console.warn('HLS autoplay failed:', e);
-                        });
-                    });
-                    hls.on(Hls.Events.ERROR, (event, data) => {
-                        if (data.fatal) {
-                            console.warn('[Hero Video] HLS error, falling back to MP4:', data);
-                            hls.destroy();
-                            delete activeHlsInstances[index];
-                            currentVideo.src = mp4Url;
-                            currentVideo.play().catch(e => {
-                                if (e.name !== 'AbortError') console.warn('MP4 fallback autoplay failed:', e);
-                            });
-                        }
-                    });
-                    activeHlsInstances[index] = hls;
-                } else if (currentVideo.canPlayType('application/vnd.apple.mpegurl')) {
-                    currentVideo.src = playlistUrl;
-                    currentVideo.play().catch(e => {
-                        if (e.name !== 'AbortError') console.warn('Native HLS autoplay failed, trying MP4:', e);
-                        currentVideo.src = mp4Url;
-                        currentVideo.play().catch(err => {});
-                    });
-                } else {
-                    currentVideo.src = mp4Url;
-                    currentVideo.play().catch(e => {});
-                }
                 currentVideo.dataset.hlsInitialized = 'true';
+                console.log(`[Hero Autoplay] Initializing video for slide ${index}, heroId: ${heroId}`);
+                const initPlayback = () => {
+                    if (window.Hls && Hls.isSupported()) {
+                        const hls = new Hls({
+                            maxMaxBufferLength: 10,
+                            enableWorker: true
+                        });
+                        hls.loadSource(playlistUrl);
+                        hls.attachMedia(currentVideo);
+                        hls.on(Hls.Events.MANIFEST_PARSED, () => {
+                            currentVideo.play().catch(e => {
+                                if (e.name !== 'AbortError') console.warn('HLS autoplay failed:', e);
+                            });
+                        });
+                        hls.on(Hls.Events.ERROR, (event, data) => {
+                            if (data.fatal) {
+                                console.warn('[Hero Video] HLS error, falling back to MP4:', data);
+                                hls.destroy();
+                                delete activeHlsInstances[index];
+                                currentVideo.src = mp4Url;
+                                currentVideo.play().catch(e => {
+                                    if (e.name !== 'AbortError') console.warn('MP4 fallback autoplay failed:', e);
+                                });
+                            }
+                        });
+                        activeHlsInstances[index] = hls;
+                    } else if (currentVideo.canPlayType('application/vnd.apple.mpegurl')) {
+                        currentVideo.src = playlistUrl;
+                        currentVideo.play().catch(e => {
+                            if (e.name !== 'AbortError') console.warn('Native HLS autoplay failed, trying MP4:', e);
+                            currentVideo.src = mp4Url;
+                            currentVideo.play().catch(err => {});
+                        });
+                    } else {
+                        currentVideo.src = mp4Url;
+                        currentVideo.play().catch(e => {});
+                    }
+                };
+                if (window.Hls || currentVideo.canPlayType('application/vnd.apple.mpegurl')) {
+                    initPlayback();
+                } else {
+                    ensureHlsLoaded().then(initPlayback).catch(() => {
+                        currentVideo.src = mp4Url;
+                        currentVideo.play().catch(e => {});
+                    });
+                }
             } else {
                 currentVideo.play().catch(e => {});
             }

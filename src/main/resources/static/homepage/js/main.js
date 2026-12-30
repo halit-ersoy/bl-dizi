@@ -1,8 +1,8 @@
 ﻿import { initStreamLiveScheduleBadge } from "./streamLiveScheduleBadge.js?v=1";
 import { initHeaderScroll } from './headerScroll.js?v=2';
-import { initHeroCarousel } from './heroCarousel.js?v=6';
+import { initHeroCarousel } from './heroCarousel.js?v=7';
 import { initHeroSnow } from './heroSnow.js?v=1';
-import { initHeroHockey } from './heroHockey.js?v=1';
+import { initHeroHockeyLoader } from './heroHockeyLoader.js?v=1';
 import { initContentCarousels } from './contentCarousel.js?v=2';
 import { initNewSoapOperasSection } from './newSoapOperasSection.js?v=4';
 import { initNewMoviesSection } from './newMoviesSection.js?v=4';
@@ -41,7 +41,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initHeaderInteractions();
     const heroPromise = initHeroCarousel();
     initHeroSnow();
-    initHeroHockey();
+    initHeroHockeyLoader();
     const safetyTimeout = setTimeout(hideLoadingScreen, 1500);
     Promise.resolve(heroPromise).finally(() => {
         clearTimeout(safetyTimeout);

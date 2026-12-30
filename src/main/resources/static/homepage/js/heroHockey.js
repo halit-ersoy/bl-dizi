@@ -8,7 +8,7 @@
  *   -> tap/click -> hero freezes & hockey match starts immediately
  * - Playable (#7 Captain) toggle with keyboard/mouse (desktop) or drag & flick (mobile)
  */
-export function initHeroHockey() {
+export function initHeroHockey(options = {}) {
     const heroSection = document.querySelector('.hero');
     if (!heroSection || heroSection.querySelector('.hero-hockey-canvas')) return;
 
@@ -1865,4 +1865,9 @@ export function initHeroHockey() {
 
     resizeCanvas();
     mountSnowTrigger();
+    if (options && options.autoStart) {
+        ensureAudio();
+        playThawChime();
+        startHeroFreezeSequence();
+    }
 }
