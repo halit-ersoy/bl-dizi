@@ -28,6 +28,8 @@ public class CommentRepository {
             ensureCommentColumn("ModerationConfidence", "FLOAT NULL");
             ensureCommentColumn("ModeratedAt", "DATETIME2 NULL");
             ensureCommentColumn("BldNotifyPending", "BIT NULL DEFAULT 0");
+            ensureCommentColumn("ContentTitleSnapshot", "NVARCHAR(300) NULL");
+            ensureCommentColumn("ContentSlugSnapshot", "NVARCHAR(300) NULL");
         } catch (Exception ignored) {
         }
     }
@@ -224,7 +226,34 @@ public class CommentRepository {
         if (affected == 0) {
             throw new RuntimeException("Unauthorized or Banned");
         }
+        captureContentSnapshot(newCommentId);
         return newCommentId;
+    }
+
+    private void captureContentSnapshot(UUID commentId) {
+        if (commentId == null) return;
+        try {
+            jdbcTemplate.update("""
+                UPDATE c
+                SET c.ContentTitleSnapshot = COALESCE(
+                        m.Name,
+                        s.Name,
+                        CASE WHEN e.ID IS NOT NULL THEN
+                            COALESCE((SELECT TOP 1 s2.Name FROM Series s2 WHERE s2.ID = e.SeriesId) + ' ', '')
+                            + 'S' + CAST(e.SeasonNumber AS VARCHAR) + 'E' + CAST(e.EpisodeNumber AS VARCHAR)
+                        ELSE NULL END,
+                        u.Name
+                    ),
+                    c.ContentSlugSnapshot = COALESCE(m.Slug, e.Slug, s.Slug, u.Slug)
+                FROM Comments c
+                LEFT JOIN Movie m ON c.ContentId = m.ID
+                LEFT JOIN Series s ON c.ContentId = s.ID
+                LEFT JOIN Episode e ON c.ContentId = e.ID
+                LEFT JOIN Upcoming u ON c.ContentId = u.ID
+                WHERE c.ID = ?
+            """, commentId.toString());
+        } catch (Exception ignored) {
+        }
     }
 
     public boolean isCommentApproved(UUID commentId) {
