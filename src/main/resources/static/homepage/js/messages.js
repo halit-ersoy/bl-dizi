@@ -37,6 +37,26 @@ document.addEventListener('DOMContentLoaded', () => {
         return { only: cleaned.length === 0, count: emojis.length };
     }
 
+    function escapeHtml(unsafe) {
+        if (unsafe === null || unsafe === undefined) return '';
+        return String(unsafe)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
+
+    function getUserStatusBadge(isBanned, isDeleted) {
+        if (isBanned) {
+            return '<span class="user-banned-badge" title="Bu hesap yasaklandı"><i class="fas fa-ban"></i> Yasaklı</span>';
+        }
+        if (isDeleted) {
+            return '<span class="user-deleted-badge" title="Bu hesap silindi"><i class="fas fa-user-slash"></i> Silinmiş</span>';
+        }
+        return '';
+    }
+
     function getRoleBadge(role) {
         if (role === 'ADMIN') {
             return '<span class="admin-badge"><i class="fas fa-shield-alt"></i> ADMİN</span>';
@@ -109,18 +129,19 @@ document.addEventListener('DOMContentLoaded', () => {
                 const initial = user.nickname[0].toUpperCase();
                 const avatarUrl = `/media/profile/${user.id}`;
                 return `
-                <div class="search-item" data-nickname="${user.nickname}" data-role="${user.role || ''}" data-id="${user.id}" data-verified="${user.isVerified || false}">
+                <div class="search-item" data-nickname="${escapeHtml(user.nickname)}" data-role="${escapeHtml(user.role || '')}" data-id="${escapeHtml(user.id)}" data-verified="${user.isVerified || false}" data-banned="${user.isBanned || false}" data-deleted="${user.isDeleted || false}">
                     <div class="avatar" style="position: relative; overflow: hidden; color: white;">
-                        ${initial}
+                        ${escapeHtml(initial)}
                         <img src="${avatarUrl}" loading="lazy" decoding="async" onerror="this.style.display='none'" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">
                     </div>
                     <div class="info">
-                        <div style="display:flex; align-items:center; gap:5px;">
-                            <div class="nickname">${user.nickname}</div>
+                        <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+                            <div class="nickname">${escapeHtml(user.nickname)}</div>
                             ${user.isVerified ? '<i class="fas fa-check-circle" style="color: #1DA1F2; font-size: 0.8rem;" title="Doğrulanmış Hesap"></i>' : ''}
                             ${getRoleBadge(user.role)}
+                            ${getUserStatusBadge(user.isBanned, user.isDeleted)}
                         </div>
-                        <div class="name" style="font-size: 0.75rem; color: #888;">${user.name} ${user.surname}</div>
+                        <div class="name" style="font-size: 0.75rem; color: #888;">${escapeHtml(user.name || '')} ${escapeHtml(user.surname || '')}</div>
                     </div>
                 </div>
             `;
@@ -131,7 +152,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     const nickname = item.dataset.nickname;
                     const role = item.dataset.role;
                     const verified = item.dataset.verified === 'true';
-                    startConversation(nickname, role, item.dataset.id, verified);
+                    startConversation(nickname, role, item.dataset.id, verified, true, item.dataset.banned === 'true', item.dataset.deleted === 'true');
                     userSearchResults.classList.remove('active');
                     userSearchInput.value = '';
                 });
@@ -189,27 +210,40 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const initial = otherUser[0].toUpperCase();
             const avatarUrl = `/media/profile/${otherUserId}`;
+            const otherBanned = Boolean(isSentByMe ? c.receiverBanned : c.senderBanned);
+            const otherDeleted = Boolean(isSentByMe ? c.receiverDeleted : c.senderDeleted);
 
             return `
-                <div class="conversation-item ${isActive ? 'active' : ''} ${isUnread ? 'unread' : ''}" data-nickname="${otherUser}" data-id="${otherUserId}" data-verified="${isSentByMe ? c.receiverVerified : c.senderVerified}">
+                <div class="conversation-item ${isActive ? 'active' : ''} ${isUnread ? 'unread' : ''} ${otherBanned ? 'is-banned-partner' : ''}" data-nickname="${escapeHtml(otherUser)}" data-id="${escapeHtml(otherUserId)}" data-verified="${isSentByMe ? c.receiverVerified : c.senderVerified}" data-banned="${otherBanned}" data-deleted="${otherDeleted}">
                     <div class="avatar" style="position: relative; overflow: hidden; color: white;">
-                        ${initial}
+                        ${escapeHtml(initial)}
                         <img src="${avatarUrl}" loading="lazy" decoding="async" onerror="this.style.display='none'" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">
                     </div>
                     <div class="conversation-info">
                         <div class="conversation-top">
                             <div style="display: flex; align-items: center; gap: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; flex: 1;">
-                                <span class="nickname" style="flex-shrink: 0;">${otherUser}</span>
+                                <span class="nickname" style="flex-shrink: 0;">${escapeHtml(otherUser)}</span>
                                 ${(isSentByMe ? c.receiverVerified : c.senderVerified) ? '<i class="fas fa-check-circle" style="color: #1DA1F2; font-size: 0.75rem;" title="Doğrulanmış Hesap"></i>' : ''}
                                 ${getRoleBadge(isSentByMe ? c.receiverRole : c.senderRole)}
+                                ${getUserStatusBadge(otherBanned, otherDeleted)}
                             </div>
                             <span class="time" style="flex-shrink: 0; margin-left: 8px;">${time}</span>
+                            <button type="button" class="conv-delete-btn" data-delete-nick="${escapeHtml(otherUser)}" title="Sohbeti Sil" aria-label="Sohbeti Sil">
+                                <i class="fas fa-trash-alt"></i>
+                            </button>
                         </div>
-                        <div class="last-message">${statusIcon}${c.content}</div>
+                        <div class="last-message">${statusIcon}${escapeHtml(c.content)}</div>
                     </div>
                 </div>
             `;
         }).join('');
+
+        conversationsList.querySelectorAll('.conv-delete-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                deleteConversation(btn.dataset.deleteNick);
+            });
+        });
 
         conversationsList.querySelectorAll('.conversation-item').forEach(item => {
             item.addEventListener('click', () => {
@@ -217,11 +251,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 const conv = conversations.find(c => (c.senderNickname === myNickname ? c.receiverNickname : c.senderNickname) === nickname);
                 const role = conv ? (conv.senderNickname === myNickname ? conv.receiverRole : conv.senderRole) : null;
                 const verified = conv ? (conv.senderNickname === myNickname ? conv.receiverVerified : conv.senderVerified) : false;
+                const otherBanned = item.dataset.banned === 'true';
+                const otherDeleted = item.dataset.deleted === 'true';
                 const otherId = item.dataset.id;
 
                 // Only start if it's a different person to avoid flash
                 if (currentReceiver !== nickname || !messagesContainer.classList.contains('chat-active')) {
-                    startConversation(nickname, role, otherId, verified);
+                    startConversation(nickname, role, otherId, verified, true, otherBanned, otherDeleted);
                 }
             });
         });
@@ -254,7 +290,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    function startConversation(nickname, role = null, receiverId = null, verified = false, pushToHistory = true) {
+    function startConversation(nickname, role = null, receiverId = null, verified = false, pushToHistory = true, isBanned = false, isDeleted = false) {
         currentReceiver = nickname;
         currentReceiverRole = role;
 
@@ -287,13 +323,17 @@ document.addEventListener('DOMContentLoaded', () => {
                     ${avatarUrl ? `<img src="${avatarUrl}" loading="lazy" decoding="async" onerror="this.style.display='none'" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">` : ''}
                 </a>
                 <div class="receiver-info">
-                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                        <a href="/profile/${encodeURIComponent(nickname)}" style="color: inherit; text-decoration: none;" title="Profili görüntüle"><h3 style="margin: 0; font-size: 1.1rem;">${nickname}</h3></a>
+                    <div id="chat-header-badges" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                        <a href="/profile/${encodeURIComponent(nickname)}" style="color: inherit; text-decoration: none;" title="Profili görüntüle"><h3 style="margin: 0; font-size: 1.1rem;">${escapeHtml(nickname)}</h3></a>
                         ${verified ? '<i class="fas fa-check-circle" style="color: #1DA1F2;" title="Doğrulanmış Hesap"></i>' : ''}
                         ${getRoleBadge(role)}
+                        <span id="chat-partner-status-badge">${getUserStatusBadge(isBanned, isDeleted)}</span>
                     </div>
                 </div>
                 <div class="chat-header-actions" id="chat-actions">
+                    <button class="action-btn delete-chat-btn" id="delete-chat-btn" title="Sohbeti Sil">
+                        <i class="fas fa-trash-alt"></i>
+                    </button>
                     <button class="action-btn block-btn" id="block-btn" title="Kullanıcıyı Engelle">
                         <i class="fas fa-ban"></i>
                     </button>
@@ -331,9 +371,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const blockBtn = document.getElementById('block-btn');
         const reportBtn = document.getElementById('report-btn');
+        const deleteChatBtn = document.getElementById('delete-chat-btn');
 
         blockBtn.addEventListener('click', () => toggleBlock(nickname));
         reportBtn.addEventListener('click', () => showReportModalHelper(nickname));
+        if (deleteChatBtn) {
+            deleteChatBtn.addEventListener('click', () => deleteConversation(nickname));
+        }
 
         renderConversations([]); // Refresh sidebar highlights
         fetchConversations();
@@ -606,6 +650,22 @@ document.addEventListener('DOMContentLoaded', () => {
                     blockBtn.title = "Kullanıcıyı Engelle";
                 }
 
+                if (status.otherBanned || status.otherDeleted) {
+                    const badgeHolder = document.getElementById('chat-partner-status-badge');
+                    if (badgeHolder) {
+                        badgeHolder.innerHTML = getUserStatusBadge(status.otherBanned, status.otherDeleted);
+                    }
+                    chatInputArea.innerHTML = `
+                        <div class="blocked-message banned-banner">
+                            <i class="fas ${status.otherBanned ? 'fa-ban' : 'fa-user-slash'}"></i>
+                            ${status.otherBanned
+                                ? 'Bu kullanıcı yasaklanmıştır. Şu anda mesaj gönderemezsiniz.'
+                                : 'Bu hesap silinmiştir. Mesaj gönderemezsiniz.'}
+                        </div>
+                    `;
+                    return;
+                }
+
                 if (status.blockedByMe || status.blockedByThem) {
                     chatInputArea.innerHTML = `
                         <div class="blocked-message">
@@ -615,6 +675,28 @@ document.addEventListener('DOMContentLoaded', () => {
                     `;
                 }
             });
+    }
+
+    function deleteConversation(nickname) {
+        if (!nickname) return;
+        if (!confirm(`"${nickname}" ile olan sohbeti listenizden silmek istediğinize emin misiniz?`)) {
+            return;
+        }
+        fetch(`/api/messages/conversation/${encodeURIComponent(nickname)}`, {
+            method: 'DELETE'
+        })
+            .then(async res => {
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.success) {
+                    throw new Error(data.message || 'Sohbet silinemedi.');
+                }
+                lastConversationsJson = null;
+                if (currentReceiver === nickname) {
+                    closeConversation(false);
+                }
+                fetchConversations();
+            })
+            .catch(err => alert('Hata: ' + err.message));
     }
 
     function toggleBlock(nickname) {

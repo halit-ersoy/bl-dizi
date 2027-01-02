@@ -29,4 +29,8 @@ public class Message {
     private String receiverRole;
     private boolean senderVerified;
     private boolean receiverVerified;
+    private boolean senderBanned;
+    private boolean receiverBanned;
+    private boolean senderDeleted;
+    private boolean receiverDeleted;
 }

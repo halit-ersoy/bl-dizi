@@ -102,6 +102,11 @@ public class MessageController {
             Map<String, Object> senderInfo = personRepository.getUserInfoByCookie(token);
             UUID senderId = UUID.fromString(senderInfo.get("ID").toString());
             String senderNickname = senderInfo.get("nickname") != null ? senderInfo.get("nickname").toString() : "Anonim";
+            Object senderBannedObj = senderInfo.get("isBanned");
+            if (Boolean.TRUE.equals(senderBannedObj) || (senderBannedObj instanceof Number n && n.intValue() == 1)) {
+                return ResponseEntity.status(403)
+                        .body(Map.of("success", false, "message", "Hesabınız yasaklandığı için mesaj gönderemezsiniz."));
+            }
 
             String receiverNickname = request.get("receiverNickname");
             String content = request.get("content");
@@ -118,6 +123,16 @@ public class MessageController {
             Optional<Person> receiver = personRepository.findByNicknameOrEmail(receiverNickname);
             if (receiver.isEmpty()) {
                 return ResponseEntity.status(404).body(Map.of("success", false, "message", "Kullanıcı bulunamadı."));
+            }
+
+            if (receiver.get().isBanned()) {
+                return ResponseEntity.status(403)
+                        .body(Map.of("success", false, "message", "Bu kullanıcı yasaklandığı için mesaj gönderemezsiniz."));
+            }
+
+            if (receiver.get().isDeleted()) {
+                return ResponseEntity.status(403)
+                        .body(Map.of("success", false, "message", "Bu hesap silindiği için mesaj gönderemezsiniz."));
             }
 
             if (!receiver.get().isAllowMessages()) {
@@ -351,7 +366,37 @@ public class MessageController {
 
             return ResponseEntity.ok(Map.of(
                     "blockedByMe", blockedByMe,
-                    "blockedByThem", blockedByThem));
+                    "blockedByThem", blockedByThem,
+                    "otherBanned", them.get().isBanned(),
+                    "otherDeleted", them.get().isDeleted()));
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body(Map.of("success", false, "message", e.getMessage()));
+        }
+    }
+
+    @RequestMapping(value = "/api/messages/conversation/{nickname}", method = {RequestMethod.DELETE, RequestMethod.POST})
+    public ResponseEntity<?> deleteConversation(
+            @CookieValue(name = "wdiAuth", required = false) String cookie,
+            @PathVariable("nickname") String nickname,
+            HttpServletRequest httpRequest) {
+
+        String token = resolveCookie(cookie, httpRequest);
+        if (token == null) {
+            return ResponseEntity.status(401).body(Map.of("success", false, "message", "Oturum açmanız gerekiyor."));
+        }
+
+        try {
+            Map<String, Object> userInfo = personRepository.getUserInfoByCookie(token);
+            UUID myId = UUID.fromString(userInfo.get("ID").toString());
+            String myNickname = userInfo.get("nickname") != null ? userInfo.get("nickname").toString() : "USER";
+
+            Optional<Person> them = personRepository.findByNicknameOrEmail(nickname);
+            if (them.isEmpty()) {
+                return ResponseEntity.status(404).body(Map.of("success", false, "message", "Kullanıcı bulunamadı."));
+            }
+
+            int archived = messageRepository.deleteConversationForUser(myId, myNickname, them.get().getId());
+            return ResponseEntity.ok(Map.of("success", true, "archivedCount", archived));
         } catch (Exception e) {
             return ResponseEntity.status(500).body(Map.of("success", false, "message", e.getMessage()));
         }

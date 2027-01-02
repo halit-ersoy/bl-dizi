@@ -20,6 +20,9 @@ public class AuthController {
     private final PersonRepository personRepository;
     private final SystemSettingService systemSettingService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.ses.bldizi.service.AccountAccessLogService accountAccessLogService;
+
     public AuthController(PersonRepository personRepository, SystemSettingService systemSettingService) {
         this.personRepository = personRepository;
         this.systemSettingService = systemSettingService;
@@ -65,6 +68,10 @@ public class AuthController {
                             .maxAge(7 * 24 * 60 * 60)
                             .build();
                     response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+                    if (accountAccessLogService != null) {
+                        accountAccessLogService.recordAuthEvent(request, response, result.get("userId"),
+                                cookieObj.toString(), "LOGIN");
+                    }
                 }
                 return ResponseEntity.ok(result);
             } else if (Boolean.TRUE.equals(result.get("recoveryRequired"))) {
@@ -174,6 +181,10 @@ public class AuthController {
                             .maxAge(7 * 24 * 60 * 60)
                             .build();
                     response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+                    if (accountAccessLogService != null) {
+                        accountAccessLogService.recordAuthEvent(request, response, result.get("userId"),
+                                cookieObj.toString(), "REGISTER");
+                    }
                 }
                 return ResponseEntity.ok(result);
             } else {
@@ -272,6 +283,10 @@ public class AuthController {
                             .maxAge(7 * 24 * 60 * 60)
                             .build();
                     response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+                    if (accountAccessLogService != null) {
+                        accountAccessLogService.recordAuthEvent(request, response, result.get("userId"),
+                                cookieObj.toString(), "RECOVERY");
+                    }
                 }
                 return ResponseEntity.ok(result);
             }

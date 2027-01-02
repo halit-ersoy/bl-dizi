@@ -1120,3 +1120,79 @@ header .logo {
     border: 1px solid rgba(179, 136, 255, 0.45);
     color: #d1c4e9;
 }
+
+.user-banned-badge,
+.user-deleted-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    flex-shrink: 0;
+    text-transform: uppercase;
+}
+
+.user-banned-badge {
+    background: rgba(220, 53, 69, 0.22);
+    border: 1px solid rgba(220, 53, 69, 0.55);
+    color: #ff6b81;
+}
+
+.user-deleted-badge {
+    background: rgba(100, 116, 139, 0.25);
+    border: 1px solid rgba(148, 163, 184, 0.45);
+    color: #cbd5e1;
+}
+
+.conversation-item.is-banned-partner {
+    opacity: 0.78;
+}
+
+.conversation-item.is-banned-partner .nickname {
+    text-decoration: line-through;
+    color: #fca5a5;
+}
+
+.conv-delete-btn {
+    background: transparent;
+    border: none;
+    color: rgba(255, 255, 255, 0.42);
+    cursor: pointer;
+    padding: 4px 6px;
+    border-radius: 6px;
+    font-size: 0.75rem;
+    opacity: 0;
+    transition: opacity 0.2s ease, color 0.2s ease, background 0.2s ease;
+    flex-shrink: 0;
+}
+
+.conversation-item:hover .conv-delete-btn,
+.conversation-item.active .conv-delete-btn {
+    opacity: 1;
+}
+
+.conv-delete-btn:hover {
+    color: #ff6b81;
+    background: rgba(220, 53, 69, 0.16);
+}
+
+@media (max-width: 768px) {
+    .conv-delete-btn {
+        opacity: 0.75;
+    }
+}
+
+.action-btn.delete-chat-btn:hover {
+    color: #ff6b81;
+    border-color: rgba(220, 53, 69, 0.45);
+    background: rgba(220, 53, 69, 0.14);
+}
+
+.blocked-message.banned-banner {
+    background: rgba(220, 53, 69, 0.14);
+    border: 1px solid rgba(220, 53, 69, 0.4);
+    color: #fca5a5;
+}

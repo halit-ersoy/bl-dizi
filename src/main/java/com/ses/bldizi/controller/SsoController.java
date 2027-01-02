@@ -18,6 +18,9 @@ public class SsoController {
 
     private final PersonRepository personRepository;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.ses.bldizi.service.AccountAccessLogService accountAccessLogService;
+
     public SsoController(PersonRepository personRepository) {
         this.personRepository = personRepository;
     }
@@ -57,6 +60,10 @@ public class SsoController {
                         authCookie.setSecure(true);
                     }
                     response.addCookie(authCookie);
+                    if (accountAccessLogService != null) {
+                        accountAccessLogService.recordAuthEvent(request, response, result.get("userId"),
+                                cookieVal, "SSO");
+                    }
                 }
             } catch (Exception e) {
                 // Log and continue redirect

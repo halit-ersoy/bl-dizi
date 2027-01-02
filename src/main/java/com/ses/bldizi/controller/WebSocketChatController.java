@@ -54,9 +54,14 @@ public class WebSocketChatController {
                 return; // Invalid content
             }
 
+            Optional<Person> sender = personRepository.findById(senderId);
+            if (sender.isEmpty() || sender.get().isBanned() || sender.get().isDeleted()) {
+                return;
+            }
+
             Optional<Person> receiver = personRepository.findByNicknameOrEmail(receiverNickname);
-            if (receiver.isEmpty() || !receiver.get().isAllowMessages()) {
-                return; // Receiver not found or blocked messages
+            if (receiver.isEmpty() || !receiver.get().isAllowMessages() || receiver.get().isBanned() || receiver.get().isDeleted()) {
+                return; // Receiver not found, banned, deleted or blocked messages
             }
 
             if (messageRepository.isBlocked(senderId, receiver.get().getId())) {
